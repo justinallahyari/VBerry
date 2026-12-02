@@ -37,11 +37,25 @@ watch(
 <template>
   <div v-if="props.modal" class="modal-backdrop" @click.self="emit('close')">
     <form class="modal" @submit.prevent="emit('submit')" @keydown.esc.stop="emit('close')">
-      <div class="modal-title">
-        {{ props.modal.mode === 'create' ? 'New tab group' : 'Edit tab group' }}
+      <div class="modal-head">
+        <div class="modal-title">
+          {{ props.modal.mode === 'create' ? 'Create tab group' : 'Edit tab group' }}
+        </div>
+        <span
+          class="preview-pill"
+          :style="{ '--pill-color': `var(--grp-${props.modal.color})` }"
+        >
+          <span class="preview-swatch" aria-hidden="true" />
+          <span>{{ props.modal.title.trim() || 'Group name' }}</span>
+        </span>
       </div>
+
+      <p class="modal-sub">
+        Groups keep related tab trees separated in your sidebar and sync cleanly with your browser.
+      </p>
+
       <label class="field">
-        <span class="field-label">Group name</span>
+        <span class="field-label">Workspace name</span>
         <input
           ref="nameInputRef"
           :value="props.modal.title"
@@ -50,8 +64,9 @@ watch(
           @input="emit('update:title', ($event.target as HTMLInputElement).value)"
         />
       </label>
+
       <div class="field">
-        <span class="field-label">Color</span>
+        <span class="field-label">Index color</span>
         <div class="color-picker">
           <button
             v-for="c in CHROME_GROUP_COLORS"
@@ -69,7 +84,7 @@ watch(
                 d="m2.5 6.2 2.3 2.3 4.7-5"
                 fill="none"
                 stroke="#ffffff"
-                stroke-width="1.9"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
@@ -77,6 +92,7 @@ watch(
           </button>
         </div>
       </div>
+
       <div class="modal-actions">
         <button type="button" class="btn-ghost" @click="emit('close')">Cancel</button>
         <button type="submit" class="btn-primary">
@@ -91,7 +107,8 @@ watch(
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(12, 14, 20, 0.46);
+  background: rgba(12, 15, 22, 0.5);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -99,77 +116,141 @@ watch(
 }
 
 .modal {
-  width: min(300px, calc(100vw - 24px));
+  width: min(320px, calc(100vw - 24px));
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  padding: 15px;
+  border-radius: 12px;
+  padding: 16px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 12px;
+  animation: vb-pop-in var(--dur-fast) var(--ease-out);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .modal-title {
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 650;
   font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.preview-pill {
+  --pill-color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--pill-color) 70%, var(--border-strong));
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color var(--dur-fast) var(--ease-snap), box-shadow var(--dur-fast) var(--ease-snap);
+}
+
+.preview-swatch {
+  width: 3.5px;
+  height: 13px;
+  border-radius: var(--r-pill);
+  background: var(--pill-color);
+  flex-shrink: 0;
+}
+
+.modal-sub {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .field-label {
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .modal-input {
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  background: var(--bg);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
   outline: none;
   font-size: 12.5px;
+  transition:
+    border-color var(--dur-fast) var(--ease-snap),
+    box-shadow var(--dur-fast) var(--ease-snap),
+    background-color var(--dur-fast) var(--ease-snap);
 }
 
 .modal-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: var(--well-focus);
   background: var(--surface);
 }
 
 .color-picker {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
 }
 
 .color-swatch {
-  width: 23px;
-  height: 23px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: none;
+  border: 1px solid rgba(0, 0, 0, 0.18);
   padding: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: transform var(--dur-instant) var(--ease-snap);
+}
+
+.color-swatch:hover {
+  transform: scale(1.12);
 }
 
 .color-swatch svg {
   width: 12px;
   height: 12px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+  animation: vb-check-pop var(--dur-fast) var(--ease-snap);
 }
 
 .color-swatch.selected {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+  transform: scale(1.06);
 }
 
 .color-swatch:focus-visible {
@@ -180,37 +261,52 @@ watch(
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 8px;
   margin-top: 2px;
 }
 
 .btn-ghost,
 .btn-primary {
-  padding: 6px 13px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--text-muted);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .btn-ghost:hover {
   background: var(--bg-hover);
-  color: var(--text);
+}
+
+.btn-ghost:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .btn-primary {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 </style>

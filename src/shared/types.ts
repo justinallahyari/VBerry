@@ -42,6 +42,11 @@ export interface SavedPanel {
 
 type PopupDefaultView = 'search' | 'tabs' | 'bookmarks' | 'history' | 'snapshots'
 
+export type BarEdgePosition = 'top' | 'bottom' | 'left' | 'right'
+export type PanelButtonsPosition = BarEdgePosition
+export type GroupsBarPosition = BarEdgePosition
+export type SearchBarPosition = 'top' | 'bottom'
+
 export type AutoThemeId = 'auto' | 'vivaldi' | 'chrome'
 
 export type PresetThemeId =
@@ -81,6 +86,13 @@ export interface Settings {
   customThemes: CustomTheme[]
   themeOverrides: Record<string, Partial<ThemeColors>>
   density: 'compact' | 'comfortable'
+  combinePanelsAndGroups: boolean
+  panelButtonsPosition: PanelButtonsPosition
+  groupsBarPosition: GroupsBarPosition
+  searchBarPosition: SearchBarPosition
+  panelBarSize: number
+  groupsBarSize: number
+  searchBarSize: number
   browserMode: 'auto' | 'chrome' | 'vivaldi'
   popupDefaultView: PopupDefaultView
   fontSize: number
@@ -118,6 +130,13 @@ export const DEFAULT_SETTINGS: Settings = {
   customThemes: [],
   themeOverrides: {},
   density: 'comfortable',
+  combinePanelsAndGroups: false,
+  panelButtonsPosition: 'bottom',
+  groupsBarPosition: 'top',
+  searchBarPosition: 'top',
+  panelBarSize: 46,
+  groupsBarSize: 42,
+  searchBarSize: 46,
   browserMode: 'auto',
   popupDefaultView: 'search',
   fontSize: 13,

@@ -1,74 +1,79 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { DEFAULT_SETTINGS } from '@/shared/types'
+import { DEFAULT_SETTINGS, type Settings, type ThemeId } from '@/shared/types'
 import { isVivaldi } from '@/shared/env'
-import { loadSettings, normalizeSettings, STORAGE_KEYS } from '@/shared/storage'
-import { applyVisualTheme } from '@/shared/themes'
+import { loadSettings, normalizeSettings, saveSettings, STORAGE_KEYS } from '@/shared/storage'
+import { applyVisualTheme, getEffectivePresetPalette } from '@/shared/themes'
 
 const commands = ref<chrome.commands.Command[]>([])
+const settings = ref<Settings>({ ...DEFAULT_SETTINGS })
 const vivaldiDetected = ref(false)
-const copiedUrl = ref(false)
 const showMoreShortcuts = ref(false)
-const sidePanelUrl = chrome.runtime?.getURL?.('sidepanel.html') ?? ''
+const savedNotice = ref('')
 
-// Interactive hero demo state
-type DemoGroup = 'research' | 'review'
-interface DemoTab {
-  id: number
-  group: DemoGroup
-  title: string
-  host: string
-  level: number
-  parentId?: number
-}
-
-const DEMO_TABS: DemoTab[] = [
-  { id: 1, group: 'research', title: 'Vivaldi Side Panel architecture', host: 'vivaldi.com', level: 0 },
-  { id: 2, group: 'research', title: 'Chromium MV3 user gesture spec', host: 'developer.chrome.com', level: 1, parentId: 1 },
-  { id: 3, group: 'research', title: 'Keyboard focus lifecycle notes', host: 'github.com', level: 1, parentId: 1 },
-  { id: 4, group: 'research', title: 'Typography & spatial hierarchy', host: 'practicaltypography.com', level: 0 },
-  { id: 5, group: 'review', title: 'PR #142 — Preserve nested tab order', host: 'github.com', level: 0 },
-  { id: 6, group: 'review', title: 'CI run #881 — 59 tests passing', host: 'github.com', level: 1, parentId: 5 },
-]
-
-const demoGroup = ref<DemoGroup>('research')
-const demoActiveId = ref(1)
-const demoFoldedIds = ref<Set<number>>(new Set())
-const demoQuery = ref('')
-
-const visibleDemoTabs = computed(() => {
-  const q = demoQuery.value.trim().toLowerCase()
-  const inGroup = DEMO_TABS.filter(t => (q ? true : t.group === demoGroup.value))
-  if (q) {
-    return inGroup
-      .filter(t => t.title.toLowerCase().includes(q) || t.host.toLowerCase().includes(q))
-      .map(t => ({ ...t, level: 0, hasChildren: false, childCount: 0, folded: false }))
-  }
-  return inGroup
-    .filter(t => !(t.parentId && demoFoldedIds.value.has(t.parentId)))
-    .map(t => {
-      const childCount = inGroup.filter(c => c.parentId === t.id).length
-      return {
-        ...t,
-        hasChildren: childCount > 0,
-        childCount,
-        folded: demoFoldedIds.value.has(t.id),
-      }
-    })
+const QUICK_THEMES = computed(() => {
+  const browserThemeId: ThemeId = vivaldiDetected.value ? 'vivaldi' : 'chrome'
+  const browserLabel = vivaldiDetected.value ? 'Vivaldi Match' : 'Chrome Match'
+  return [
+    {
+      id: 'auto' as ThemeId,
+      name: 'System Auto',
+      desc: 'Ceramic Lab & Anodized Slate',
+      split: true,
+      light: getEffectivePresetPalette('light'),
+      dark: getEffectivePresetPalette('dark'),
+    },
+    {
+      id: browserThemeId,
+      name: browserLabel,
+      desc: 'Matches browser chrome',
+      split: true,
+      light: getEffectivePresetPalette(vivaldiDetected.value ? 'vivaldi-light' : 'chrome-light'),
+      dark: getEffectivePresetPalette(vivaldiDetected.value ? 'vivaldi-dark' : 'chrome-dark'),
+    },
+    {
+      id: 'light' as ThemeId,
+      name: 'Ceramic Lab',
+      desc: 'Daylight aluminum & cobalt',
+      split: false,
+      palette: getEffectivePresetPalette('light'),
+    },
+    {
+      id: 'dark' as ThemeId,
+      name: 'Anodized Slate',
+      desc: 'Deep graphite & sky cobalt',
+      split: false,
+      palette: getEffectivePresetPalette('dark'),
+    },
+    {
+      id: 'paper' as ThemeId,
+      name: 'Warm Paper',
+      desc: 'Cotton & persimmon',
+      split: false,
+      palette: getEffectivePresetPalette('paper'),
+    },
+    {
+      id: 'pine' as ThemeId,
+      name: 'Evergreen Studio',
+      desc: 'Spruce dark & sage',
+      split: false,
+      palette: getEffectivePresetPalette('pine'),
+    },
+  ]
 })
 
-function toggleDemoFold(id: number) {
-  const next = new Set(demoFoldedIds.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  demoFoldedIds.value = next
+function flashNotice(msg: string) {
+  savedNotice.value = msg
+  setTimeout(() => {
+    if (savedNotice.value === msg) savedNotice.value = ''
+  }, 2000)
 }
 
-function switchDemoGroup(group: DemoGroup) {
-  demoGroup.value = group
-  demoQuery.value = ''
-  const first = DEMO_TABS.find(t => t.group === group)
-  if (first) demoActiveId.value = first.id
+async function applyQuickSetting<K extends keyof Settings>(key: K, value: Settings[K], msg: string) {
+  settings.value = { ...settings.value, [key]: value }
+  applyVisualTheme(settings.value)
+  await saveSettings({ [key]: value })
+  flashNotice(msg)
 }
 
 interface CommandCard {
@@ -146,26 +151,22 @@ function openSettings(hash = '') {
   void chrome.runtime.openOptionsPage()
 }
 
-async function copyWebPanelUrl() {
-  if (!sidePanelUrl) return
-  await navigator.clipboard?.writeText(sidePanelUrl).catch(() => {})
-  copiedUrl.value = true
-  setTimeout(() => {
-    copiedUrl.value = false
-  }, 1800)
+function scrollToStep(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
   if (area === 'local' && changes[STORAGE_KEYS.settings]) {
-    const next = normalizeSettings(changes[STORAGE_KEYS.settings].newValue)
-    applyVisualTheme(next)
+    settings.value = normalizeSettings(changes[STORAGE_KEYS.settings].newValue)
+    applyVisualTheme(settings.value)
   }
 }
 
 onMounted(async () => {
-  const [settings, viv] = await Promise.all([loadSettings(), isVivaldi(), loadCommands()])
+  const [loaded, viv] = await Promise.all([loadSettings(), isVivaldi(), loadCommands()])
+  settings.value = loaded
   vivaldiDetected.value = viv
-  applyVisualTheme(settings)
+  applyVisualTheme(loaded)
   window.addEventListener('focus', loadCommands)
   chrome.storage?.onChanged?.addListener(onStorageChanged)
 })
@@ -177,960 +178,789 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="page">
-    <!-- Split Hero: Product Statement + Live Interactive Sidebar -->
-    <header class="hero">
-      <div class="hero-copy">
+  <div class="welcome-shell">
+    <!-- Sticky Header -->
+    <header class="journey-bar">
+      <div class="journey-inner">
         <div class="brand-lockup">
           <img class="logo" src="/icons/icon-128.png" alt="VBerry" />
-          <span class="brand-word">VBerry</span>
-        </div>
-
-        <h1>Keep fifty tabs open without losing your train of thought.</h1>
-        <p class="lead">
-          Pages you open nest naturally underneath where they came from, workspaces stay separated
-          by group, and Quick Search jumps to any tab, bookmark, or history entry in two
-          keystrokes.
-        </p>
-
-        <div class="hero-actions">
-          <button type="button" class="btn-primary" @click="openShortcutsPage">
-            Set keyboard shortcuts
-          </button>
-          <button type="button" class="btn-secondary" @click="openSettings()">
-            Open preferences
-          </button>
-          <button type="button" class="btn-link" @click="openSettings('#import')">
-            Import Sidebery backup
-          </button>
-        </div>
-      </div>
-
-      <!-- Interactive Live Demo -->
-      <div class="demo-wrap" aria-label="Interactive VBerry sidebar preview">
-        <div class="demo-frame">
-          <div class="demo-bar">
-            <div class="demo-pills">
-              <span class="demo-pill demo-ungrouped" style="--pill-color: var(--accent)">
-                <span>Tabs</span>
-                <span class="cnt">2</span>
-              </span>
-              <button
-                type="button"
-                class="demo-pill"
-                :class="{ active: demoGroup === 'research' && !demoQuery }"
-                style="--pill-color: var(--grp-purple)"
-                @click="switchDemoGroup('research')"
-              >
-                <span>Research</span>
-                <span class="cnt">4</span>
-              </button>
-              <button
-                type="button"
-                class="demo-pill"
-                :class="{ active: demoGroup === 'review' && !demoQuery }"
-                style="--pill-color: var(--grp-blue)"
-                @click="switchDemoGroup('review')"
-              >
-                <span>Code review</span>
-                <span class="cnt">2</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="demo-search">
-            <svg class="demo-search-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" />
-              <path
-                d="m10.5 10.5 3.2 3.2"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-              />
-            </svg>
-            <input
-              v-model="demoQuery"
-              type="search"
-              placeholder="Try filtering these tabs…"
-              aria-label="Filter demo tabs"
-            />
-          </div>
-
-          <div class="demo-tree">
-            <div
-              v-for="item in visibleDemoTabs"
-              :key="item.id"
-              class="demo-row"
-              :class="{ active: demoActiveId === item.id }"
-              :style="{ paddingLeft: `${8 + item.level * 16}px` }"
-              @click="demoActiveId = item.id"
-            >
-              <span v-if="item.level > 0" class="demo-guide" />
-              <button
-                v-if="item.hasChildren"
-                type="button"
-                class="demo-fold"
-                :title="item.folded ? 'Expand branch' : 'Fold branch'"
-                @click.stop="toggleDemoFold(item.id)"
-              >
-                <svg :class="{ folded: item.folded }" viewBox="0 0 16 16" aria-hidden="true">
-                  <path
-                    d="M4 6l4 4 4-4"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </button>
-              <span v-else class="demo-fav">
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <rect
-                    x="2.5"
-                    y="2.5"
-                    width="11"
-                    height="11"
-                    rx="2.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.4"
-                  />
-                  <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-                </svg>
-              </span>
-
-              <span class="demo-title">{{ item.title }}</span>
-              <span v-if="item.folded" class="demo-badge" @click.stop="toggleDemoFold(item.id)">
-                +{{ item.childCount }}
-              </span>
-              <span v-else class="demo-host">{{ item.host }}</span>
-            </div>
-            <div v-if="visibleDemoTabs.length === 0" class="demo-empty">
-              No demo tabs match “{{ demoQuery }}”.
-            </div>
+          <div>
+            <div class="brand-name">VBerry</div>
+            <div class="brand-sub">Setup Guide</div>
           </div>
         </div>
-        <p class="demo-caption">
-          Interactive preview — click a branch arrow to fold children or switch groups above.
-        </p>
+
+        <nav class="step-nav" aria-label="Setup steps">
+          <button type="button" class="step-pill" @click="scrollToStep('step-keys')">
+            <span class="step-num">1</span>
+            <span>Shortcuts</span>
+          </button>
+          <button type="button" class="step-pill" @click="scrollToStep('step-style')">
+            <span class="step-num">2</span>
+            <span>Style</span>
+          </button>
+          <button type="button" class="step-pill" @click="scrollToStep('step-browser')">
+            <span class="step-num">3</span>
+            <span>Browser</span>
+          </button>
+          <button type="button" class="step-pill" @click="scrollToStep('step-vivaldi')">
+            <span>For Vivaldi</span>
+          </button>
+        </nav>
+
+        <div class="journey-right">
+          <button type="button" class="btn-secondary small" @click="openSettings()">
+            Preferences
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- Two-Column Setup Workspace -->
-    <div class="setup-grid">
-      <!-- Column 1: Keyboard Shortcuts -->
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Default keyboard shortcuts</h2>
-            <p class="hint">
-              Ready out of the box — customize anytime in your browser's shortcuts page.
+    <main class="welcome-page">
+      <!-- Step 1: Welcome & Keyboard Shortcuts -->
+      <section id="step-keys" class="hero-card">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <span class="step-tag">Step 1 · Getting started &amp; shortcuts</span>
+            <h1>Vertical tab trees with fast keyboard control.</h1>
+            <p class="hero-lead">
+              Organize open tabs into nested branches and workspaces, jump anywhere with Quick
+              Search, and bind keys below — your assignments refresh automatically when you return.
             </p>
           </div>
-          <button type="button" class="btn-secondary btn-compact" @click="openShortcutsPage">
-            Customize
+          <div class="hero-actions">
+            <button type="button" class="btn-primary" @click="openShortcutsPage">
+              Configure shortcuts
+            </button>
+            <button type="button" class="btn-secondary" @click="openSettings('#import')">
+              Import from Sidebery
+            </button>
+          </div>
+        </div>
+
+        <div class="keys-panel">
+          <div v-for="card in essentialCards" :key="card.name" class="key-row">
+            <div>
+              <div class="key-title">{{ card.title }}</div>
+              <div class="key-note">{{ card.note }}</div>
+            </div>
+            <kbd class="kbd" :class="{ unset: !card.shortcut }">
+              {{ card.shortcut || 'Unassigned' }}
+            </kbd>
+          </div>
+
+          <div class="more-keys-wrap">
+            <button
+              type="button"
+              class="more-keys-btn"
+              @click="showMoreShortcuts = !showMoreShortcuts"
+            >
+              <span>{{
+                showMoreShortcuts ? 'Hide optional shortcuts' : 'Show 3 optional power shortcuts'
+              }}</span>
+              <span>{{ showMoreShortcuts ? '▴' : '▾' }}</span>
+            </button>
+
+            <div v-if="showMoreShortcuts" class="optional-keys">
+              <div v-for="card in optionalCards" :key="card.name" class="key-row">
+                <div>
+                  <div class="key-title">{{ card.title }}</div>
+                  <div class="key-note">{{ card.note }}</div>
+                </div>
+                <kbd class="kbd" :class="{ unset: !card.shortcut }">
+                  {{ card.shortcut || 'Unassigned' }}
+                </kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2: Live Quick Personalization -->
+      <section id="step-style" class="step-section">
+        <div class="section-head">
+          <div>
+            <span class="step-tag">Step 2 · Instant personalization</span>
+            <h2>Dial in your look and density</h2>
+            <p class="hint">
+              Changes apply live across VBerry and save automatically — you can fine-tune every
+              color and size later in Preferences.
+            </p>
+          </div>
+          <span v-if="savedNotice" class="toast-pill" role="status">{{ savedNotice }}</span>
+        </div>
+
+        <div class="theme-grid">
+          <button
+            v-for="t in QUICK_THEMES"
+            :key="t.id"
+            type="button"
+            class="theme-card"
+            :class="{ selected: settings.theme === t.id }"
+            @click="applyQuickSetting('theme', t.id, `${t.name} applied`)"
+          >
+            <div v-if="t.split && t.light && t.dark" class="swatch-split">
+              <div class="swatch-half" :style="{ background: t.light.bg }">
+                <span class="swatch-bar" :style="{ background: t.light.defaultAccent }" />
+              </div>
+              <div class="swatch-half" :style="{ background: t.dark.bg }">
+                <span class="swatch-bar" :style="{ background: t.dark.defaultAccent }" />
+              </div>
+            </div>
+            <div v-else-if="t.palette" class="swatch-single" :style="{ background: t.palette.bg }">
+              <span
+                class="swatch-surface"
+                :style="{ background: t.palette.surface, borderColor: t.palette.border }"
+              >
+                <span class="swatch-bar" :style="{ background: t.palette.defaultAccent }" />
+              </span>
+            </div>
+            <div class="theme-meta">
+              <strong>{{ t.name }}</strong>
+              <span>{{ t.desc }}</span>
+            </div>
           </button>
         </div>
 
-        <div class="cmd-list">
-          <div v-for="cmd in essentialCards" :key="cmd.name" class="cmd-row essential">
-            <div class="cmd-info">
-              <div class="cmd-title">{{ cmd.title }}</div>
-              <p class="cmd-note">{{ cmd.note }}</p>
+        <div class="prefs-strip">
+          <div class="pref-card">
+            <div>
+              <strong>Row density</strong>
+              <p>Comfortable gives breathing room; compact fits more tabs on screen.</p>
             </div>
-            <kbd class="kbd" :class="{ unset: !cmd.shortcut }">
-              {{ cmd.shortcut || 'Not set' }}
-            </kbd>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="more-toggle"
-          @click="showMoreShortcuts = !showMoreShortcuts"
-        >
-          {{ showMoreShortcuts ? 'Hide optional shortcuts' : 'Show 3 optional shortcuts' }}
-        </button>
-
-        <div v-if="showMoreShortcuts" class="cmd-list">
-          <div v-for="cmd in optionalCards" :key="cmd.name" class="cmd-row">
-            <div class="cmd-info">
-              <div class="cmd-title">{{ cmd.title }}</div>
-              <p class="cmd-note">{{ cmd.note }}</p>
+            <div class="seg-group">
+              <button
+                type="button"
+                class="seg-btn"
+                :class="{ active: settings.density === 'comfortable' }"
+                @click="applyQuickSetting('density', 'comfortable', 'Comfortable density')"
+              >
+                Comfortable
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                :class="{ active: settings.density === 'compact' }"
+                @click="applyQuickSetting('density', 'compact', 'Compact density')"
+              >
+                Compact
+              </button>
             </div>
-            <kbd class="kbd" :class="{ unset: !cmd.shortcut }">
-              {{ cmd.shortcut || 'Not set' }}
-            </kbd>
           </div>
-        </div>
 
-        <div class="keybar">
-          <span class="keybar-title">Inside Quick Search</span>
-          <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-          <span><kbd>Enter</kbd> open</span>
-          <span><kbd>Backspace</kbd> close tab</span>
-          <span><kbd>Tab</kbd> sections</span>
-          <span><kbd>Esc</kbd> close</span>
+          <label class="pref-card check-card">
+            <div>
+              <strong>Nest child tabs under their opener</strong>
+              <p>Links you open automatically indent underneath the parent tab.</p>
+            </div>
+            <input
+              type="checkbox"
+              class="vb-switch"
+              :checked="settings.autoNestChildTabs"
+              @change="
+                applyQuickSetting(
+                  'autoNestChildTabs',
+                  ($event.target as HTMLInputElement).checked,
+                  'Tree behavior saved'
+                )
+              "
+            />
+          </label>
         </div>
       </section>
 
-      <!-- Column 2: Browser Integration -->
-      <section class="panel">
-        <div class="panel-head">
+      <!-- Step 3: Browser Integration -->
+      <section id="step-browser" class="step-section">
+        <div class="section-head">
           <div>
-            <h2>{{ vivaldiDetected ? 'Set up for Vivaldi' : 'Pin VBerry to your toolbar' }}</h2>
+            <span class="step-tag">Step 3 · Browser integration</span>
+            <h2>Pin VBerry where your hand expects it</h2>
             <p class="hint">
-              {{
-                vivaldiDetected
-                  ? 'VBerry automatically uses Virtual Tab Groups and Vivaldi start pages.'
-                  : 'Pin the VBerry icon in your extensions menu for one-click access.'
-              }}
+              Pin the VBerry icon to your toolbar for one-click Quick Search and instant Side Panel
+              access.
             </p>
           </div>
         </div>
 
-        <div class="way-list">
-          <div class="way-item">
-            <div class="way-title">Left-click the toolbar icon</div>
-            <p>Opens Quick Search immediately with the search box focused and ready.</p>
-          </div>
-
-          <div class="way-item">
-            <div class="way-title">
-              {{ vivaldiDetected ? 'Press Ctrl+E (or right-click the icon)' : 'Right-click the toolbar icon' }}
-            </div>
-            <p>
-              {{
-                vivaldiDetected
-                  ? 'Opens or closes the docked VBerry side panel right inside Vivaldi.'
-                  : 'Choose Open VBerry Side Panel to dock your vertical tab tree alongside pages.'
-              }}
-            </p>
-          </div>
-
-          <div v-if="!vivaldiDetected" class="way-item">
-            <div class="way-title">Type <code>=</code> then Space in the address bar</div>
-            <p>Search open tabs and bookmarks straight from Chrome's URL bar.</p>
-          </div>
-        </div>
-
-        <div v-if="vivaldiDetected && sidePanelUrl" class="vivaldi-box">
-          <div class="vivaldi-head">
-            <span>Optional Web Panel address</span>
-            <button type="button" class="btn-mini" @click="copyWebPanelUrl">
-              {{ copiedUrl ? 'Copied' : 'Copy URL' }}
+        <div class="info-card">
+          <h3>Toolbar &amp; Side Panel</h3>
+          <p>
+            Click the browser’s <strong>Extensions puzzle icon</strong> and pin
+            <strong>VBerry</strong>. Left-click the icon for Quick Search, or right-click it to open
+            the vertical tab tree Side Panel.
+          </p>
+          <div class="card-actions">
+            <button type="button" class="btn-secondary" @click="openSettings()">
+              Open all preferences
+            </button>
+            <button type="button" class="btn-secondary" @click="openSettings('#sync')">
+              Set up Account Sync
             </button>
           </div>
-          <code class="url-code">{{ sidePanelUrl }}</code>
         </div>
       </section>
-    </div>
 
-    <!-- Dedicated Vivaldi Themes & CSS Hacks Section -->
-    <section class="panel vivaldi-extras">
-      <div class="panel-head">
-        <div>
-          <h2>Vivaldi themes &amp; CSS hacks</h2>
-          <p class="hint">
-            Pair VBerry with matching native Vivaldi themes and optional edge-to-edge UI mods from
-            the
-            <a
-              class="extra-link"
-              href="https://github.com/justinallahyari/VBerry"
-              target="_blank"
-              rel="noreferrer"
-            >
-              VBerry GitHub repository
-            </a>.
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn-secondary btn-compact"
-          @click="openSettings('#sec-appearance')"
-        >
-          Choose VBerry theme
-        </button>
-      </div>
-
-      <div class="extras-grid">
-        <div class="extra-card">
-          <div class="extra-head">
-            <h3>Matching Vivaldi themes</h3>
-            <a
-              class="extra-link"
-              href="https://github.com/justinallahyari/VBerry/tree/main/vivaldi%20themes"
-              target="_blank"
-              rel="noreferrer"
-            >
-              View <code>vivaldi themes/</code>
-            </a>
+      <!-- For Vivaldi Users: Themes & CSS Hacks -->
+      <section id="step-vivaldi" class="step-section">
+        <div class="section-head">
+          <div>
+            <span class="step-tag">For Vivaldi users</span>
+            <h2>Vivaldi themes &amp; CSS hacks</h2>
+            <p class="hint">
+              Pair VBerry with matching native Vivaldi themes and optional edge-to-edge UI mods from
+              the
+              <a
+                class="extra-link"
+                href="https://github.com/justinallahyari/VBerry"
+                target="_blank"
+                rel="noreferrer"
+              >
+                VBerry GitHub repository
+              </a>.
+            </p>
           </div>
-          <p class="extra-desc">
-            Includes 12 ready-to-import Vivaldi <code>.zip</code> themes matched 1:1 to every VBerry
-            palette (Vivaldi Light/Dark, Chrome Light/Dark, and all 8 studio themes) with matching
-            canvas, rail, text, accent, and corner rounding.
-          </p>
-          <ol class="extra-steps">
-            <li>
-              Open <strong>Vivaldi Settings → Themes</strong> (<code>vivaldi://settings/themes/</code>)
-              and click <strong>Open Theme…</strong>.
-            </li>
-            <li>Import any <code>.zip</code> from <code>vivaldi themes/</code>.</li>
-            <li>
-              Pick the matching theme in <strong>VBerry Preferences → Appearance &amp; tabs</strong>
-              (or tweak colors in the Theme Studio).
-            </li>
-          </ol>
+          <button type="button" class="btn-secondary small" @click="openSettings('#sec-appearance')">
+            Choose VBerry theme
+          </button>
         </div>
 
-        <div class="extra-card">
-          <div class="extra-head">
-            <h3>Optional Vivaldi CSS hacks</h3>
-            <a
-              class="extra-link"
-              href="https://github.com/justinallahyari/VBerry/tree/main/vivaldi%20css%20hacks"
-              target="_blank"
-              rel="noreferrer"
-            >
-              View <code>vivaldi css hacks/</code>
-            </a>
+        <div class="extras-grid">
+          <div class="info-card">
+            <div class="extra-head">
+              <h3>Matching Vivaldi themes</h3>
+              <a
+                class="extra-link"
+                href="https://github.com/justinallahyari/VBerry/tree/main/vivaldi%20themes"
+                target="_blank"
+                rel="noreferrer"
+              >
+                View <code>vivaldi themes/</code>
+              </a>
+            </div>
+            <p>
+              Includes 12 ready-to-import Vivaldi <code>.zip</code> themes matched 1:1 to every
+              VBerry palette (Vivaldi Light/Dark, Chrome Light/Dark, and all 8 studio themes) with
+              matching canvas, rail, text, accent, and corner rounding.
+            </p>
+            <ol class="extra-steps">
+              <li>
+                Open <strong>Vivaldi Settings → Themes</strong>
+                (<code>vivaldi://settings/themes/</code>) and click <strong>Open Theme…</strong>.
+              </li>
+              <li>Import any <code>.zip</code> from <code>vivaldi themes/</code>.</li>
+              <li>
+                Pick the matching theme in
+                <strong>VBerry Preferences → Appearance &amp; tabs</strong> (or tweak colors in the
+                Theme Studio).
+              </li>
+            </ol>
           </div>
-          <p class="extra-desc">
-            Optional Vivaldi Custom UI CSS files for a cleaner, edge-to-edge sidebar. Enable
-            <strong>Allow for using CSS modifications</strong> in <code>vivaldi://experiments</code>,
-            pick the folder in <strong>Settings → Appearance → Custom UI Modifications</strong>, and
-            restart Vivaldi:
-          </p>
-          <ul class="hack-list">
-            <li>
-              <code>hide-panel-switch.css</code> — Hides Vivaldi's vertical panel icon strip so
-              VBerry fills the full panel width and collapses cleanly to 0px when closed.
-            </li>
-            <li>
-              <code>hide-webpanel-header.css</code> — Hides the Web Panel title/navigation header
-              bar so VBerry uses the full sidebar height.
-            </li>
-            <li>
-              <code>hide-window-borders.css</code> — Removes outer right and bottom window borders,
-              narrows the sidebar-to-page gap to 3px, and keeps fullscreen flush edge-to-edge.
-            </li>
-          </ul>
-        </div>
-      </div>
-    </section>
 
-    <footer class="footer">
-      <span>You can reopen this guide anytime from VBerry Preferences.</span>
-    </footer>
-  </main>
+          <div class="info-card">
+            <div class="extra-head">
+              <h3>Optional Vivaldi CSS hacks</h3>
+              <a
+                class="extra-link"
+                href="https://github.com/justinallahyari/VBerry/tree/main/vivaldi%20css%20hacks"
+                target="_blank"
+                rel="noreferrer"
+              >
+                View <code>vivaldi css hacks/</code>
+              </a>
+            </div>
+            <p>
+              Optional Vivaldi Custom UI CSS files for a cleaner, edge-to-edge sidebar. Enable
+              <strong>Allow for using CSS modifications</strong> in
+              <code>vivaldi://experiments</code>, pick the folder in
+              <strong>Settings → Appearance → Custom UI Modifications</strong>, and restart Vivaldi:
+            </p>
+            <ul class="hack-list">
+              <li>
+                <code>hide-panel-switch.css</code> — Hides Vivaldi's vertical panel icon strip so
+                VBerry fills the full panel width and collapses cleanly to 0px when closed.
+              </li>
+              <li>
+                <code>hide-webpanel-header.css</code> — Hides the Web Panel title/navigation header
+                bar so VBerry uses the full sidebar height.
+              </li>
+              <li>
+                <code>hide-window-borders.css</code> — Removes outer right and bottom window
+                borders, narrows the sidebar-to-page gap to 3px, and keeps fullscreen flush
+                edge-to-edge.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </template>
 
 <style scoped>
-.page {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 40px 24px 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+.welcome-shell {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
-  gap: 32px;
+/* Sticky Header Bar */
+.journey-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.journey-inner {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 11px 24px;
+  display: flex;
   align-items: center;
-  padding: 28px 30px;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  display: block;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.brand-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.step-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+}
+
+.step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap);
+}
+
+.step-pill:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
+}
+
+.step-num {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.journey-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Main Content */
+.welcome-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* Step 1 Hero & Shortcuts Card */
+.hero-card {
+  scroll-margin-top: 84px;
+  padding: 26px;
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
 .hero-copy {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.brand-lockup {
-  display: inline-flex;
-  align-items: center;
   gap: 10px;
+  flex: 1;
+  min-width: 260px;
 }
 
-.logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-}
-
-.brand-word {
-  font-family: var(--font-display);
+.step-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
   font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.01em;
 }
 
-.hero h1 {
+.hero-copy h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(24px, 3vw, 31px);
-  font-weight: 700;
-  line-height: 1.16;
-  letter-spacing: -0.025em;
-  max-width: 22ch;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
-.lead {
+.hero-lead {
   margin: 0;
+  font-size: 13.5px;
   color: var(--text-muted);
-  font-size: 14.5px;
   line-height: 1.55;
-  max-width: 52ch;
+  max-width: 64ch;
 }
 
 .hero-actions {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 4px;
+  flex-wrap: wrap;
 }
 
-/* Interactive Demo Sidebar */
-.demo-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.demo-frame {
-  border-radius: 12px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-
-.demo-bar {
-  padding: 7px 9px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-}
-
-.demo-pills {
-  display: flex;
-  gap: 5px;
-}
-
-.demo-pill {
-  --pill-color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--pill-color) 62%, var(--border));
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.demo-ungrouped {
-  cursor: default;
-}
-
-.demo-pill.active {
-  background: color-mix(in srgb, var(--pill-color) 15%, var(--surface));
-  border-color: var(--pill-color);
-  color: var(--text);
-  box-shadow: inset 0 0 0 0.5px var(--pill-color), var(--shadow-sm);
-}
-
-.demo-pill.active .cnt {
-  color: var(--text);
-  opacity: 0.82;
-}
-
-.cnt {
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.demo-search {
-  position: relative;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.demo-search-icon {
-  position: absolute;
-  left: 17px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 13px;
-  height: 13px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.demo-search input {
-  width: 100%;
-  height: 29px;
-  padding: 0 10px 0 28px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-subtle);
-  font-size: 12px;
-  outline: none;
-}
-
-.demo-search input:focus {
-  border-color: var(--accent);
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-
-.demo-tree {
-  padding: 6px;
-  min-height: 162px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.demo-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 31px;
-  padding-right: 8px;
-  border-radius: 7px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 12.5px;
-}
-
-.demo-row:hover {
-  background: var(--bg-hover);
-}
-
-.demo-row.active {
-  background: var(--bg-active);
-}
-
-.demo-row.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 5px;
-  bottom: 5px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
-.demo-guide {
-  position: absolute;
-  left: 16px;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: var(--border-strong);
-}
-
-.demo-fold {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 5px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.demo-fold svg {
-  width: 12px;
-  height: 12px;
-  transition: transform 0.12s ease;
-}
-
-.demo-fold svg.folded {
-  transform: rotate(-90deg);
-}
-
-.demo-fav {
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.demo-fav svg {
-  width: 14px;
-  height: 14px;
-}
-
-.demo-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.demo-host {
-  font-size: 11px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.demo-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--accent);
-}
-
-.demo-empty {
-  padding: 28px 12px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.demo-caption {
-  margin: 0;
-  text-align: center;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-/* Two-Column Setup Grid */
-.setup-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 22px;
-  box-shadow: var(--shadow-sm);
+/* Step Sections */
+.step-section {
+  scroll-margin-top: 84px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.panel-head {
+.section-head {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.panel h2 {
-  margin: 0;
+.section-head h2 {
+  margin: 6px 0 0;
   font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .hint {
   margin: 4px 0 0;
-  color: var(--text-muted);
   font-size: 13px;
-  line-height: 1.45;
+  color: var(--text-muted);
+  max-width: 62ch;
 }
 
-.cmd-list {
+.toast-pill {
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 600;
+  animation: vb-pop-in var(--dur-fast) var(--ease-snap);
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 11px;
+}
+
+.theme-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
-.cmd-row {
+.theme-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--raise-shadow-hover);
+  transform: translateY(-1.5px);
+}
+
+.theme-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--raise-shadow-hover);
+}
+
+.swatch-split,
+.swatch-single {
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+}
+
+.swatch-half {
+  flex: 1;
+  padding: 7px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.swatch-single {
+  padding: 6px;
+}
+
+.swatch-surface {
+  flex: 1;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+}
+
+.swatch-bar {
+  width: 26px;
+  height: 5px;
+  border-radius: var(--r-pill);
+}
+
+.theme-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.theme-meta strong {
+  font-size: 12.5px;
+}
+
+.theme-meta span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.prefs-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.pref-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 13px;
-  border-radius: 9px;
-  background: var(--bg);
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--raise-shadow);
 }
 
-.cmd-row.essential {
-  border-color: var(--border-strong);
+.check-card {
+  cursor: pointer;
 }
 
-.cmd-info {
-  min-width: 0;
-}
-
-.cmd-title {
-  font-weight: 600;
+.pref-card strong {
+  display: block;
   font-size: 13px;
 }
 
-.cmd-note {
+.pref-card p {
   margin: 2px 0 0;
-  color: var(--text-muted);
   font-size: 12px;
-  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.keys-panel {
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  padding: 4px 16px;
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.key-row:first-child {
+  border-top: none;
+}
+
+.key-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.key-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
 }
 
 .kbd {
-  padding: 4px 9px;
-  border-radius: 6px;
+  padding: 4px 11px;
   border: 1px solid var(--border-strong);
+  border-radius: 7px;
   background: var(--surface);
+  box-shadow: var(--kbd-shadow);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .kbd.unset {
   color: var(--text-muted);
   border-style: dashed;
-  background: transparent;
+  background: var(--bg);
+  box-shadow: var(--well-shadow);
+  font-weight: 500;
 }
 
-.more-toggle {
-  align-self: flex-start;
+.more-keys-wrap {
+  border-top: 1px solid var(--border);
+  padding: 8px 0 6px;
+}
+
+.more-keys-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 4px;
   border: none;
   background: transparent;
   color: var(--accent);
   font-size: 12.5px;
-  font-weight: 500;
-  padding: 0;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.more-toggle:hover {
-  text-decoration: underline;
+.optional-keys {
+  animation: vb-slide-down var(--dur-fast) var(--ease-out);
 }
 
-.keybar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.keybar-title {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.keybar kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
+.info-card {
+  padding: 18px 20px;
+  border-radius: 13px;
   background: var(--surface);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  margin-right: 2px;
-}
-
-.way-list {
+  border: 1px solid var(--border);
+  box-shadow: var(--raise-shadow);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.way-item {
-  padding: 12px 14px;
-  border-radius: 9px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.way-title {
-  font-weight: 600;
-  font-size: 13px;
-  margin-bottom: 3px;
-}
-
-.way-item p {
+.info-card h3 {
   margin: 0;
-  font-size: 12.2px;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.info-card p {
+  margin: 0;
+  font-size: 12.5px;
   color: var(--text-muted);
-  line-height: 1.45;
+  line-height: 1.55;
 }
 
-.way-title code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-
-.vivaldi-box {
-  padding: 11px 13px;
-  border-radius: 9px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
+.card-actions {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.vivaldi-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.url-code {
-  display: block;
-  padding: 6px 9px;
-  border-radius: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  word-break: break-all;
-  user-select: all;
-}
-
-.btn-primary,
-.btn-secondary,
-.btn-mini {
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
-}
-
-.btn-primary {
-  padding: 8.5px 16px;
-  border: none;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 13px;
-}
-
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-
-.btn-secondary {
-  padding: 8px 15px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-}
-
-.btn-secondary.btn-compact {
-  padding: 6px 11px;
-  font-size: 12px;
-}
-
-.btn-secondary:hover,
-.btn-mini:hover {
-  background: var(--bg-hover);
-}
-
-.btn-link {
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 500;
-  padding: 4px 6px;
-  cursor: pointer;
-}
-
-.btn-link:hover {
-  text-decoration: underline;
-}
-
-.btn-mini {
-  padding: 3px 9px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 11.5px;
-}
-
-.vivaldi-extras {
-  gap: 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
 }
 
 .extras-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 14px;
-  align-items: stretch;
-}
-
-.extra-card {
-  padding: 15px 16px;
-  border-radius: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 .extra-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.extra-head h3 {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 650;
-  color: var(--text);
-}
-
 .extra-link {
-  font-size: 12px;
-  font-weight: 500;
   color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -1138,55 +968,122 @@ onUnmounted(() => {
   text-decoration: underline;
 }
 
-.extra-desc {
-  margin: 0;
-  font-size: 12.2px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
 .extra-steps,
 .hack-list {
   margin: 0;
-  padding-left: 17px;
+  padding-left: 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12.2px;
-  line-height: 1.48;
+  font-size: 12.5px;
   color: var(--text-muted);
+  line-height: 1.5;
 }
 
-.extra-card strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.extra-card code {
+.info-card code,
+.extra-link code {
   padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface);
+  border-radius: 5px;
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
-  color: var(--text);
   font-family: var(--font-mono);
   font-size: 11px;
+  color: var(--text);
 }
 
-.footer {
-  text-align: center;
-  font-size: 12px;
+/* Shared Tactile Buttons & Segmented Rockers */
+.seg-group {
+  display: inline-flex;
+  padding: 2.5px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  gap: 2px;
+}
+
+.seg-btn {
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap);
 }
 
-@media (max-width: 820px) {
-  .hero,
-  .setup-grid,
-  .extras-grid {
-    grid-template-columns: 1fr;
+.seg-btn.active {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
+}
+
+.btn-primary,
+.btn-secondary {
+  padding: 8px 15px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
+}
+
+.btn-primary.small,
+.btn-secondary.small {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
+}
+
+.btn-secondary:hover {
+  background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.btn-secondary:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
+@media (max-width: 760px) {
+  .hero-card {
+    padding: 20px;
   }
 
-  .hero {
-    padding: 22px 20px;
+  .step-nav {
+    display: none;
   }
 }
 </style>

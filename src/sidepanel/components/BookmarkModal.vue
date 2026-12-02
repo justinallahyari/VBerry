@@ -119,7 +119,7 @@ function folderLabel(f: BookmarkFolderOption): string {
         <select
           ref="folderSelectRef"
           :value="props.modal.parentId"
-          class="modal-input"
+          class="modal-select"
           @change="emit('update:parentId', ($event.target as HTMLSelectElement).value)"
         >
           <option v-for="f in props.folders" :key="f.id" :value="f.id">
@@ -142,7 +142,8 @@ function folderLabel(f: BookmarkFolderOption): string {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(12, 14, 20, 0.46);
+  background: rgba(12, 15, 22, 0.5);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,15 +151,16 @@ function folderLabel(f: BookmarkFolderOption): string {
 }
 
 .modal {
-  width: min(315px, calc(100vw - 24px));
+  width: min(320px, calc(100vw - 24px));
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  padding: 15px;
+  border-radius: 12px;
+  padding: 16px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
+  animation: vb-pop-in var(--dur-fast) var(--ease-out);
 }
 
 .modal-head {
@@ -169,18 +171,20 @@ function folderLabel(f: BookmarkFolderOption): string {
 }
 
 .modal-title {
-  font-weight: 600;
+  font-weight: 650;
   font-size: 14px;
+  letter-spacing: -0.01em;
 }
 
 .fill-btn {
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   border-radius: 6px;
-  background: var(--bg-subtle);
+  background: var(--surface);
   color: var(--accent);
-  padding: 3px 8px;
+  box-shadow: var(--raise-shadow);
+  padding: 3.5px 9px;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -189,68 +193,97 @@ function folderLabel(f: BookmarkFolderOption): string {
   border-color: var(--accent);
 }
 
+.fill-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .field-label {
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .modal-input {
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  background-color: var(--bg);
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
+  outline: none;
+  font-size: 12.5px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.modal-select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
   outline: none;
   font-size: 12.5px;
 }
 
-.modal-input:focus {
+.modal-input:focus,
+.modal-select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: var(--well-focus);
   background-color: var(--surface);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 8px;
   margin-top: 2px;
 }
 
 .btn-ghost,
 .btn-primary {
-  padding: 6px 13px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  transition: background-color 0.1s ease, box-shadow 0.1s ease, transform 0.08s ease;
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--text-muted);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .btn-ghost:hover {
   background: var(--bg-hover);
-  color: var(--text);
+}
+
+.btn-ghost:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .btn-primary {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 </style>

@@ -328,7 +328,7 @@ onUnmounted(() => {
             d="M8 3v10M3 8h10"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.6"
+            stroke-width="1.7"
             stroke-linecap="round"
           />
         </svg>
@@ -337,7 +337,7 @@ onUnmounted(() => {
       <button
         v-if="canBookmarkActiveTab"
         type="button"
-        class="tb-btn"
+        class="tb-btn tb-accent"
         title="Save the current tab to bookmarks"
         @click="emit('bookmarkActiveTab', getDefaultFolderId())"
       >
@@ -346,7 +346,7 @@ onUnmounted(() => {
             d="M4.5 2.5h7a1 1 0 0 1 1 1v10L8 11l-4.5 2.5v-10a1 1 0 0 1 1-1Z"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.45"
+            stroke-width="1.5"
             stroke-linejoin="round"
           />
         </svg>
@@ -363,7 +363,7 @@ onUnmounted(() => {
             d="M2 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5H13a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.45"
+            stroke-width="1.5"
             stroke-linejoin="round"
           />
         </svg>
@@ -381,7 +381,7 @@ onUnmounted(() => {
             d="m4.5 10.5 3.5-3.5 3.5 3.5M4.5 6h7"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.5"
+            stroke-width="1.6"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -390,7 +390,7 @@ onUnmounted(() => {
             d="m4.5 5.5 3.5 3.5 3.5-3.5M4.5 11.5h7"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.5"
+            stroke-width="1.6"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -405,7 +405,7 @@ onUnmounted(() => {
     >
       <template v-if="query.trim()">
         <div v-if="searchResults.length === 0" class="empty">
-          No bookmarks match “{{ query.trim() }}”.
+          <div class="empty-well">No bookmarks match “{{ query.trim() }}”.</div>
         </div>
         <div
           v-for="(item, idx) in searchResults"
@@ -435,7 +435,7 @@ onUnmounted(() => {
                 d="M11.4 2.6a1.4 1.4 0 0 1 2 2L5.5 12.5 2.5 13.5l1-3Z"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.4"
+                stroke-width="1.45"
                 stroke-linejoin="round"
               />
             </svg>
@@ -453,7 +453,7 @@ onUnmounted(() => {
                 d="M4 4l8 8M12 4l-8 8"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.65"
+                stroke-width="1.7"
                 stroke-linecap="round"
               />
             </svg>
@@ -477,7 +477,7 @@ onUnmounted(() => {
             'drop-into': dragOverId === item.node.id && dragPosition === 'into',
             'drop-after': dragOverId === item.node.id && dragPosition === 'after',
           }"
-          :style="{ paddingLeft: `${8 + item.level * 15}px` }"
+          :style="{ paddingLeft: `${9 + item.level * 16}px` }"
           :draggable="!item.isRoot"
           :title="item.node.url || item.node.title"
           @click="
@@ -496,33 +496,38 @@ onUnmounted(() => {
           @dragend="clearDragState"
         >
           <span v-if="item.isFolder" class="folder-icon">
-            <svg
-              class="folder-chev"
-              :class="{ open: expanded.has(item.node.id) }"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <path
-                d="m6 4 4 4-4 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            <span class="folder-chev-well">
+              <svg
+                class="folder-chev"
+                :class="{ open: expanded.has(item.node.id) }"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="m6 4 4 4-4 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
             <svg class="folder-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 d="M2 4.5a1 1 0 0 1 1-1h3.2l1.3 1.5H13a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.45"
+                stroke-width="1.5"
                 stroke-linejoin="round"
               />
             </svg>
           </span>
           <img v-else class="fav" :src="getChromeFaviconUrl(item.node.url, 32)" alt="" />
           <span class="title">{{ item.node.title || item.node.url || 'Untitled' }}</span>
+          <span v-if="item.isFolder && item.node.children?.length" class="folder-count">
+            {{ item.node.children.length }}
+          </span>
           <span v-if="!item.isFolder && shortHost(item.node.url)" class="host">
             {{ shortHost(item.node.url) }}
           </span>
@@ -540,7 +545,7 @@ onUnmounted(() => {
                   d="M11.4 2.6a1.4 1.4 0 0 1 2 2L5.5 12.5 2.5 13.5l1-3Z"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="1.4"
+                  stroke-width="1.45"
                   stroke-linejoin="round"
                 />
               </svg>
@@ -558,7 +563,7 @@ onUnmounted(() => {
                   d="M4 4l8 8M12 4l-8 8"
                   fill="none"
                   stroke="currentColor"
-                  stroke-width="1.65"
+                  stroke-width="1.7"
                   stroke-linecap="round"
                 />
               </svg>
@@ -584,24 +589,26 @@ onUnmounted(() => {
   gap: 5px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg));
 }
 
 .tb-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 25px;
-  padding: 0 8px;
+  gap: 5px;
+  height: 27px;
+  padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease,
+    transform 0.08s ease;
 }
 
 .tb-btn svg {
@@ -612,11 +619,25 @@ onUnmounted(() => {
 }
 
 .tb-btn:hover {
-  background: var(--bg-hover);
   border-color: var(--border-strong);
+  box-shadow: var(--raise-shadow-hover);
 }
 
 .tb-btn:hover svg {
+  color: var(--accent);
+}
+
+.tb-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
+.tb-btn.tb-accent {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+}
+
+.tb-btn.tb-accent svg {
   color: var(--accent);
 }
 
@@ -627,76 +648,119 @@ onUnmounted(() => {
 
 .tb-icon {
   margin-left: auto;
-  padding: 0 6px;
+  padding: 0 7px;
 }
 
 .list-view {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 0 16px;
+  padding: 5px 0 16px;
 }
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: var(--tab-h);
-  padding-right: 6px;
-  margin: 1px 6px;
-  border-radius: 7px;
+  padding-right: 7px;
+  margin: 1.5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
 }
 
 .row.is-folder .title {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .row:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
+  border-color: var(--border);
 }
 
 .row.search-focus,
 .row.revealed {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  background: var(--bg-selected);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
+  background: var(--surface);
 }
 
 .row.dragging {
-  opacity: 0.45;
+  opacity: 0.4;
+  border-style: dashed;
+  border-color: var(--border-strong);
 }
 
 .row.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2.5px 0 var(--accent);
+}
+
+.row.drop-before::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 .row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2.5px 0 var(--accent);
+}
+
+.row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 .row.drop-into {
-  outline: 1.5px solid var(--accent);
-  background: var(--bg-selected);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent), var(--well-shadow);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
 }
 
 .folder-icon {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
+.folder-chev-well {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .folder-chev {
-  width: 11px;
-  height: 11px;
-  transition: transform 0.12s ease;
+  width: 10px;
+  height: 10px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .folder-chev.open {
   transform: rotate(90deg);
+  color: var(--accent);
 }
 
 .folder-glyph {
@@ -705,10 +769,28 @@ onUnmounted(() => {
   color: var(--accent);
 }
 
+.folder-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.row:hover .folder-count,
+.row.search-focus .folder-count {
+  display: none;
+}
+
 .fav {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3px;
+  border-radius: 3.5px;
   flex-shrink: 0;
 }
 
@@ -737,17 +819,19 @@ onUnmounted(() => {
 
 .row-btn {
   display: none;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text-muted);
+  box-shadow: var(--raise-shadow);
   cursor: pointer;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
   align-items: center;
   justify-content: center;
   padding: 0;
   flex-shrink: 0;
+  transition: border-color 0.1s ease, color 0.1s ease, transform 0.08s ease;
 }
 
 .row-btn svg {
@@ -761,19 +845,31 @@ onUnmounted(() => {
 }
 
 .row-btn:hover {
-  background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
 }
 
+.row-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
 .row-btn.del:hover {
   color: var(--danger);
-  border-color: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: var(--danger-soft);
 }
 
 .empty {
-  padding: 32px 16px;
+  padding: 18px 12px;
+}
+
+.empty-well {
+  padding: 24px 16px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+  box-shadow: var(--well-shadow);
   text-align: center;
   color: var(--text-muted);
   font-size: 12.5px;

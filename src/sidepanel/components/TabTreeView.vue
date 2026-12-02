@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { TreeTabNode } from '@/shared/types'
-import { getTabFaviconUrl } from '@/shared/format'
+import { getTabFaviconUrl, shortHost } from '@/shared/format'
 import {
   endTabDrag,
   isVBerryTabDrag,
@@ -52,7 +52,6 @@ const draggedSubtreeSet = computed<Set<number>>(() => {
   const id = draggingId.value
   if (id === null) return new Set()
   const set = new Set<number>(props.selectedIds.has(id) ? props.selectedIds : [id])
-  // props.nodes is guaranteed DFS pre-order, so one pass captures every descendant
   for (const node of props.nodes) {
     if (node.parentId !== undefined && set.has(node.parentId)) {
       set.add(node.id)
@@ -119,8 +118,6 @@ function onDragStart(e: DragEvent, node: TreeTabNode) {
     { tabId, tabIds: draggedIds, windowId: node.tab.windowId },
     node.tab.url || node.tab.pendingUrl
   )
-  // Defer DOM swap one macrotask so Chromium captures the drag ghost synchronously first,
-  // without stalling when Vivaldi throttles requestAnimationFrame in unfocused panels
   if (dragUiTimer !== null) clearTimeout(dragUiTimer)
   dragUiTimer = setTimeout(() => {
     dragUiTimer = null
@@ -149,7 +146,6 @@ function onDragOver(e: DragEvent, tabId: number) {
 }
 
 function onDragLeave(e: DragEvent, tabId: number) {
-  // Ignore synthetic dragleave fired when pointer moves into a child span/button inside the row
   const row = e.currentTarget as HTMLElement | null
   if (row && e.relatedTarget instanceof Node && row.contains(e.relatedTarget)) return
   if (dragOverId.value === tabId) {
@@ -237,13 +233,37 @@ function onAuxClick(e: MouseEvent, tabId: number) {
       @dragleave="onEndDragLeave"
       @drop="onEndDrop"
     >
-      <div class="empty-title">{{ groupTitle }} is empty</div>
-      <p class="empty-sub">
-        Open a tab here or drag existing tabs onto the {{ groupTitle }} pill above.
-      </p>
-      <button type="button" class="primary-btn" @click="emit('newTab')">
-        Open tab in {{ groupTitle }}
-      </button>
+      <div class="empty-well">
+        <div class="empty-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect
+              x="3.5"
+              y="4.5"
+              width="17"
+              height="15"
+              rx="3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            />
+            <path d="M3.5 9.5h17" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path
+              d="M12 12.5v4M10 14.5h4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <div class="empty-title">{{ groupTitle }} is ready</div>
+        <p class="empty-sub">
+          Open a tab here or drag any open tab onto this workspace to move its branch.
+        </p>
+        <button type="button" class="primary-btn" @click="emit('newTab')">
+          Open tab in {{ groupTitle }}
+        </button>
+      </div>
     </div>
 
     <div
@@ -254,21 +274,23 @@ function onAuxClick(e: MouseEvent, tabId: number) {
       @dragleave="onEndDragLeave"
       @drop="onEndDrop"
     >
-      <div class="empty-title">
-        {{ isFiltering ? 'No matching tabs' : 'No open tabs here' }}
-      </div>
-      <p class="empty-sub">
-        {{
-          isFiltering
-            ? 'Try a shorter search term or switch to Unified Search.'
-            : 'Start a fresh tab in this workspace.'
-        }}
-      </p>
-      <div class="empty-actions">
-        <button v-if="isFiltering" type="button" class="secondary-btn" @click="emit('clearSearch')">
-          Clear search
-        </button>
-        <button type="button" class="primary-btn" @click="emit('newTab')">Open new tab</button>
+      <div class="empty-well">
+        <div class="empty-title">
+          {{ isFiltering ? 'No matching tabs' : 'No open tabs here' }}
+        </div>
+        <p class="empty-sub">
+          {{
+            isFiltering
+              ? 'Try a shorter term or switch to Unified Search in the dock to check bookmarks and history.'
+              : 'Open a new tab to start a branch in this workspace.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="isFiltering" type="button" class="secondary-btn" @click="emit('clearSearch')">
+            Clear filter
+          </button>
+          <button type="button" class="primary-btn" @click="emit('newTab')">Open new tab</button>
+        </div>
       </div>
     </div>
 
@@ -285,12 +307,13 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           'search-focus': highlightedId === node.id,
           discarded: node.tab.discarded,
           'is-folded': node.folded,
+          'can-drag': !isFiltering,
           dragging: isDraggingUi && draggedSubtreeSet.has(node.id),
           'drop-before': dragOverId === node.id && dragPosition === 'before',
           'drop-into': dragOverId === node.id && dragPosition === 'into',
           'drop-after': dragOverId === node.id && dragPosition === 'after',
         }"
-        :style="{ paddingLeft: `${6 + node.level * 16}px` }"
+        :style="{ '--level': node.level }"
         :draggable="!isFiltering"
         :title="`${node.tab.title || ''}\n${node.tab.url || ''}`"
         @mousedown.left="emit('activate', node.id, $event)"
@@ -312,9 +335,21 @@ function onAuxClick(e: MouseEvent, tabId: number) {
               'tree-elbow': g.isLeafElbow && g.continues,
               'tree-corner': g.isLeafElbow && !g.continues,
             }"
-            :style="{ left: `${(g.depth - 1) * 16 + 15}px` }"
+            :style="{ '--guide-depth': g.depth }"
           />
         </template>
+
+        <!-- Tactile 6-Dot Drag Grip Signifier -->
+        <span v-if="!isFiltering" class="drag-grip" aria-hidden="true">
+          <svg viewBox="0 0 8 14">
+            <circle cx="2" cy="3" r="1.05" fill="currentColor" />
+            <circle cx="6" cy="3" r="1.05" fill="currentColor" />
+            <circle cx="2" cy="7" r="1.05" fill="currentColor" />
+            <circle cx="6" cy="7" r="1.05" fill="currentColor" />
+            <circle cx="2" cy="11" r="1.05" fill="currentColor" />
+            <circle cx="6" cy="11" r="1.05" fill="currentColor" />
+          </svg>
+        </span>
 
         <div
           class="tab-icon-slot"
@@ -360,7 +395,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
                 d="M4 6l4 4 4-4"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.9"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
@@ -369,6 +404,10 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         </div>
 
         <span class="tab-title">{{ node.tab.title || node.tab.url || 'New tab' }}</span>
+
+        <span v-if="shortHost(node.tab.url || node.tab.pendingUrl)" class="tab-host">
+          {{ shortHost(node.tab.url || node.tab.pendingUrl) }}
+        </span>
 
         <span
           v-if="node.folded && node.childCount > 0"
@@ -380,6 +419,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         >
           +{{ node.childCount }}
         </span>
+
+        <kbd v-if="highlightedId === node.id" class="focus-kbd" aria-hidden="true">↵</kbd>
 
         <button
           v-if="node.tab.audible || node.tab.mutedInfo?.muted"
@@ -435,10 +476,10 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path
-              d="M4 4l8 8M12 4l-8 8"
+              d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"
               fill="none"
               stroke="currentColor"
-              stroke-width="1.75"
+              stroke-width="1.8"
               stroke-linecap="round"
             />
           </svg>
@@ -452,7 +493,9 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         @dragover="onEndDragOver"
         @dragleave="onEndDragLeave"
         @drop="onEndDrop"
-      />
+      >
+        <span class="drop-tail-hint">Drop here to place at end</span>
+      </div>
       <button
         v-else
         type="button"
@@ -463,15 +506,17 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         @dragleave="onEndDragLeave"
         @drop="onEndDrop"
       >
-        <svg class="plus-svg" viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="M8 3v10M3 8h10"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-        </svg>
+        <span class="new-tab-plus" aria-hidden="true">
+          <svg class="plus-svg" viewBox="0 0 16 16">
+            <path
+              d="M8 3.2v9.6M3.2 8h9.6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
         <span>New tab</span>
       </button>
     </template>
@@ -480,11 +525,14 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 <style scoped>
 .tab-tree {
+  --tree-indent: 16px;
+  container-type: inline-size;
+  container-name: tab-tree;
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: 5px 0 18px;
+  padding: 6px 0 18px;
 }
 
 .tab-row {
@@ -494,65 +542,62 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   flex-shrink: 0;
   gap: 6px;
   height: var(--tab-h);
-  padding-right: 5px;
-  margin: 1px 6px;
-  border-radius: 7px;
+  padding-left: calc(9px + var(--level, 0) * var(--tree-indent));
+  padding-right: 6px;
+  margin: 1.5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-fast) var(--ease-snap),
+    padding-left var(--dur-fast) var(--ease-out);
 }
 
 .tab-row:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
+  border-color: var(--border);
 }
 
 .tab-row.selected {
   background: var(--bg-selected);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 
 .tab-row.active-ancestor {
-  background: color-mix(in srgb, var(--bg-active) 55%, transparent);
+  background: color-mix(in srgb, var(--bg-active) 65%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
-.tab-row.active-ancestor::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: color-mix(in srgb, var(--accent) 60%, transparent);
-}
-
+/* Raised tactile active tab plate */
 .tab-row.active {
-  background: var(--bg-active);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
-}
-
-.tab-row.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--bg-active) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong));
+  box-shadow: var(--raise-shadow);
 }
 
 .tab-row.search-focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
   background: var(--bg-selected);
 }
 
 .tab-row.active.search-focus {
-  background: var(--bg-active);
+  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
 }
 
 .tab-row.dragging {
-  opacity: 0.45;
+  opacity: 0.36;
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+
+/* Unloaded / sleeping tab signifier */
+.tab-row.discarded:not(.active):not(:hover) {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--border) 65%, transparent);
 }
 
 .tab-row.discarded .tab-title,
@@ -561,44 +606,120 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   opacity: 0.56;
 }
 
+.tab-row.discarded .tab-title {
+  font-style: italic;
+}
+
+/* Precision Drop Affordances */
 .tab-row.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 2.5px 0 var(--accent);
+}
+
+.tab-row.drop-before::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
 }
 
 .tab-row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2.5px 0 var(--accent);
+}
+
+.tab-row.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
 }
 
 .tab-row.drop-into {
-  outline: 1.5px solid var(--accent);
-  background: var(--bg-selected);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent), var(--well-shadow);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
 }
 
+.tab-row.drop-into::after {
+  content: 'Nest';
+  position: absolute;
+  right: 8px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: vb-pop-in var(--dur-instant) var(--ease-snap);
+}
+
+/* Recessed drop-at-end trough during drag */
 .tree-drop-tail {
   position: relative;
-  flex: 1 0 44px;
-  margin: 0 6px;
-  padding-top: 2px;
-  border-radius: 7px;
+  flex: 1 0 54px;
+  margin: 6px 7px 0;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
+  box-shadow: var(--well-shadow);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transition:
+    border-color var(--dur-fast) var(--ease-snap),
+    background-color var(--dur-fast) var(--ease-snap);
+}
+
+.drop-tail-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.tree-drop-tail.drop-end {
+  border-color: var(--accent);
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.tree-drop-tail.drop-end .drop-tail-hint {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .tree-drop-tail.drop-end::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
+  left: 6px;
+  right: 6px;
+  top: -2px;
+  height: 2.5px;
   border-radius: 2px;
   background: var(--accent);
 }
 
+/* Tactile Tree Hierarchy Guides */
 .tree-guide {
   position: absolute;
-  top: -1px;
-  bottom: -1px;
-  width: 1px;
-  background: var(--border-strong);
+  left: calc((var(--guide-depth, 1) - 1) * var(--tree-indent) + 16px);
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
   pointer-events: none;
 }
 
@@ -607,18 +728,42 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 6px;
-  height: 1px;
-  background: var(--border-strong);
+  width: 7px;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
 }
 
 .tree-guide.tree-corner {
   bottom: 50%;
-  width: 7px;
+  width: 8px;
   background: transparent;
-  border-left: 1px solid var(--border-strong);
-  border-bottom: 1px solid var(--border-strong);
-  border-bottom-left-radius: 4px;
+  border-left: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
+  border-bottom-left-radius: 5px;
+}
+
+/* Subtle 6-Dot Drag Grip Handle */
+.drag-grip {
+  position: absolute;
+  left: 1px;
+  width: 7px;
+  height: 14px;
+  color: var(--text-muted);
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity var(--dur-instant) var(--ease-snap);
+}
+
+.drag-grip svg {
+  width: 6px;
+  height: 12px;
+}
+
+.tab-row.can-drag:hover .drag-grip {
+  opacity: 0.55;
 }
 
 .tab-icon-slot {
@@ -631,6 +776,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   flex-shrink: 0;
 }
 
+/* Raised tactile fold disclosure button */
 .fold-btn {
   position: absolute;
   inset: 0;
@@ -644,11 +790,15 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 6px;
   opacity: 0;
   pointer-events: none;
-  box-shadow: var(--shadow-sm);
-  transition: opacity 0.1s ease, background-color 0.1s ease;
+  box-shadow: var(--raise-shadow);
+  transition:
+    opacity var(--dur-instant) var(--ease-snap),
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
 .tab-row:hover .tab-icon-slot.has-children .fold-btn,
@@ -658,8 +808,9 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .tab-icon-slot.has-children.folded .fold-btn {
-  background: var(--bg-subtle);
-  border-color: var(--border);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  color: var(--accent);
 }
 
 .tab-row:hover .tab-icon-slot.has-children .favicon,
@@ -670,36 +821,35 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .fold-btn:hover {
-  background: var(--bg-hover);
   border-color: var(--accent);
   color: var(--accent);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.fold-btn:active {
+  transform: translateY(1px) scale(0.95);
+  box-shadow: var(--press-shadow);
 }
 
 .chevron {
   width: var(--tab-ctrl-icon-size);
   height: var(--tab-ctrl-icon-size);
-  transition: transform 0.12s ease;
+  transition: transform var(--dur-fast) var(--ease-snap);
 }
 
 .chevron.folded {
   transform: rotate(-90deg);
 }
 
-.favicon {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  border-radius: 3px;
-  flex-shrink: 0;
-  object-fit: contain;
-  transition: opacity 0.1s ease;
-}
-
+.favicon,
 .favicon-fallback {
   width: var(--icon-size);
   height: var(--icon-size);
-  color: var(--text-muted);
+  border-radius: 3.5px;
   flex-shrink: 0;
-  transition: opacity 0.1s ease;
+  object-fit: contain;
+  color: var(--text-muted);
+  transition: opacity var(--dur-instant) var(--ease-snap);
 }
 
 .tab-title {
@@ -713,32 +863,74 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .tab-row.active .tab-title {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 600;
 }
 
+/* Container-adaptive inline domain hostname (revealed on wide sidebars >= 330px) */
+.tab-host {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  opacity: 0.78;
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Raised clickable folded branch pill */
 .branch-badge {
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   background: var(--surface);
   color: var(--accent);
+  box-shadow: var(--raise-shadow);
   flex-shrink: 0;
   cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
 .branch-badge.has-active {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: transparent;
   color: var(--accent-text);
+  box-shadow: var(--accent-key-shadow);
 }
 
 .branch-badge:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.branch-badge:active {
+  transform: translateY(1px) scale(0.95);
+  box-shadow: var(--press-shadow);
+}
+
+.focus-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: var(--kbd-shadow);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent);
+  flex-shrink: 0;
 }
 
 .icon-action,
@@ -749,21 +941,32 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   cursor: pointer;
   width: max(23px, calc(var(--tab-ctrl-icon-size) + 11px));
   height: max(23px, calc(var(--tab-ctrl-icon-size) + 11px));
-  border-radius: 5px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
-  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap),
+    opacity var(--dur-instant) var(--ease-snap);
 }
 
 .icon-action {
   color: var(--accent);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--raise-shadow);
 }
 
 .icon-action.muted {
   color: var(--text-muted);
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
 }
 
 .icon-action svg,
@@ -787,64 +990,113 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   background: var(--surface);
   border-color: var(--border-strong);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .close-btn:hover {
   color: var(--danger);
-  border-color: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: var(--danger-soft);
 }
 
+.close-btn:active,
+.icon-action:active {
+  transform: translateY(1px) scale(0.92);
+  box-shadow: var(--press-shadow);
+}
+
+/* Recessed dashed New Tab slot that raises into a key on hover */
 .new-tab-row {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 7px;
-  width: calc(100% - 12px);
+  gap: 8px;
+  width: calc(100% - 14px);
   height: var(--tab-h);
-  margin: 4px 6px 0;
-  padding: 0 8px;
-  border: 1px dashed transparent;
-  border-radius: 7px;
-  background: transparent;
+  margin: 6px 7px 0;
+  padding: 0 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-subtle) 50%, transparent);
   color: var(--text-muted);
   cursor: pointer;
+  font-weight: 500;
   text-align: left;
-  transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+  transition:
+    background-color var(--dur-fast) var(--ease-snap),
+    color var(--dur-fast) var(--ease-snap),
+    border-color var(--dur-fast) var(--ease-snap),
+    box-shadow var(--dur-fast) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
+}
+
+.new-tab-plus {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color var(--dur-instant) var(--ease-snap);
 }
 
 .plus-svg {
-  width: calc(var(--icon-size) - 1px);
-  height: calc(var(--icon-size) - 1px);
-  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
 }
 
 .new-tab-row:hover {
-  background: var(--bg-subtle);
-  border-color: var(--border);
+  border-style: solid;
+  border-color: var(--border-strong);
+  background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
+}
+
+.new-tab-row:hover .new-tab-plus {
+  color: var(--accent);
+}
+
+.new-tab-row:active {
+  transform: translateY(1px) scale(0.99);
+  box-shadow: var(--press-shadow);
 }
 
 .new-tab-row.drop-end {
-  box-shadow: inset 0 2px 0 var(--accent);
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: inset 0 2.5px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
-.empty-state.drop-end {
-  outline: 1.5px dashed var(--accent);
-  outline-offset: -8px;
-  border-radius: 10px;
-  background: var(--bg-selected);
+.empty-state.drop-end .empty-well {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
 .new-tab-row:focus-visible,
 .primary-btn:focus-visible,
 .secondary-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
 .empty-state {
-  padding: 36px 20px;
+  padding: 20px 12px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-well {
+  width: 100%;
+  padding: 22px 18px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+  box-shadow: var(--well-shadow);
   text-align: center;
   color: var(--text-muted);
   display: flex;
@@ -853,17 +1105,36 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   gap: 6px;
 }
 
+.empty-glyph {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--raise-shadow);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.empty-glyph svg {
+  width: 20px;
+  height: 20px;
+}
+
 .empty-title {
-  font-weight: 600;
+  font-weight: 650;
   font-size: 13.5px;
   color: var(--text);
 }
 
 .empty-sub {
-  margin: 0 0 8px;
-  max-width: 240px;
+  margin: 0 0 10px;
+  max-width: 248px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .empty-actions {
@@ -875,30 +1146,77 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .primary-btn,
 .secondary-btn {
-  padding: 6px 13px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
 .primary-btn {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
 }
 
 .primary-btn:hover {
   background: var(--accent-hover);
 }
 
+.primary-btn:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: var(--press-shadow);
+}
+
 .secondary-btn {
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .secondary-btn:hover {
   background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.secondary-btn:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: var(--press-shadow);
+}
+
+/* Container-adaptive tree rhythm & hostname reveal */
+@container tab-tree (max-width: 239px) {
+  .tab-tree {
+    --tree-indent: 12px;
+  }
+
+  .tab-row {
+    margin: 1px 4px;
+    padding-left: calc(6px + var(--level, 0) * var(--tree-indent));
+  }
+
+  .new-tab-row {
+    width: calc(100% - 8px);
+    margin: 5px 4px 0;
+  }
+}
+
+@container tab-tree (min-width: 330px) {
+  .tab-host {
+    display: inline-block;
+  }
+}
+
+@container tab-tree (min-width: 380px) {
+  .tab-tree {
+    --tree-indent: 18px;
+  }
 }
 </style>

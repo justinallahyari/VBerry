@@ -33,18 +33,17 @@ const emit = defineEmits<{
   status: [msg: string]
 }>()
 
-const previewFolded = ref(false)
 const themeEditorOpen = ref(false)
 const autoEditVariant = ref<'light' | 'dark'>('light')
 
 const THEME_COLOR_FIELDS: ReadonlyArray<{ key: keyof Omit<ThemeColors, 'scheme'>; label: string }> = [
   { key: 'bg', label: 'Background' },
-  { key: 'surface', label: 'Surface' },
-  { key: 'bgSubtle', label: 'Toolbar strip' },
+  { key: 'surface', label: 'Raised surface' },
+  { key: 'bgSubtle', label: 'Recessed tray' },
   { key: 'border', label: 'Border' },
   { key: 'text', label: 'Primary text' },
   { key: 'textMuted', label: 'Muted text' },
-  { key: 'defaultAccent', label: 'Theme accent' },
+  { key: 'defaultAccent', label: 'Signal accent' },
 ]
 
 const systemPrefersDark = () =>
@@ -59,24 +58,6 @@ const hasCustomSizing = computed(
     props.settings.uiIconSize !== DEFAULT_SETTINGS.uiIconSize ||
     props.settings.tabControlIconSize !== DEFAULT_SETTINGS.tabControlIconSize
 )
-
-const previewVars = computed(() => {
-  const baseH = props.settings.density === 'compact' ? 26 : 32
-  const padIcon = props.settings.density === 'compact' ? 8 : 12
-  const padFont = props.settings.density === 'compact' ? 10 : 14
-  const rowH = Math.max(
-    baseH,
-    props.settings.iconSize + padIcon,
-    props.settings.fontSize + padFont
-  )
-  return {
-    '--pv-font': `${props.settings.fontSize}px`,
-    '--pv-icon': `${props.settings.iconSize}px`,
-    '--pv-ui-icon': `${props.settings.uiIconSize}px`,
-    '--pv-ctrl-icon': `${props.settings.tabControlIconSize}px`,
-    '--pv-row-h': `${rowH}px`,
-  }
-})
 
 const autoThemeCards = computed(() =>
   AUTO_THEME_GROUPS.map(g => {
@@ -295,128 +276,12 @@ onUnmounted(() => {
       <div>
         <h2>Appearance &amp; tabs</h2>
         <p class="hint">
-          Tune theme, spacing, and icon proportions with instant visual feedback below.
+          Tune theme, typography, icon proportions, and tab behavior.
         </p>
       </div>
       <button v-if="hasCustomSizing" type="button" class="btn-secondary" @click="resetSizing">
         Reset sizes
       </button>
-    </div>
-
-    <!-- Live Interactive Preview -->
-    <div class="live-preview" :style="previewVars">
-      <div class="pv-top">
-        <div class="pv-pills">
-          <span class="pv-pill" style="--pill-color: var(--accent)">
-            <span>Tabs</span>
-            <span v-if="settings.showTabCounts" class="pv-cnt">2</span>
-          </span>
-          <span class="pv-pill active" style="--pill-color: var(--grp-purple)">
-            <span>Research</span>
-            <span v-if="settings.showTabCounts" class="pv-cnt">3</span>
-          </span>
-          <span class="pv-pill" style="--pill-color: var(--grp-blue)">
-            <span>Work</span>
-            <span v-if="settings.showTabCounts" class="pv-cnt">5</span>
-          </span>
-        </div>
-        <div class="pv-utils">
-          <span class="pv-util">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5" />
-              <path
-                d="m10.5 10.5 3.2 3.2"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-              />
-            </svg>
-          </span>
-          <span class="pv-util">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4.2 2.2h7.6a1 1 0 0 1 1 1v10.6L8 11.1l-4.8 2.7V3.2a1 1 0 0 1 1-1Z"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </span>
-        </div>
-      </div>
-
-      <div class="pv-tree">
-        <div class="pv-row active" @click="previewFolded = !previewFolded">
-          <span class="pv-fold" title="Click to test folding">
-            <svg :class="{ folded: previewFolded }" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4 6l4 4 4-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </span>
-          <span class="pv-title">Architecture RFC — Tab Tree Engine</span>
-          <span v-if="previewFolded" class="pv-badge">+2</span>
-          <span class="pv-close">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4 4l8 8M12 4l-8 8"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-              />
-            </svg>
-          </span>
-        </div>
-
-        <template v-if="!previewFolded">
-          <div class="pv-row child">
-            <span class="pv-guide" />
-            <span class="pv-fav">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <rect
-                  x="2.5"
-                  y="2.5"
-                  width="11"
-                  height="11"
-                  rx="2.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-                <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-              </svg>
-            </span>
-            <span class="pv-title">Vivaldi WebPanel lifecycle notes</span>
-          </div>
-          <div class="pv-row child">
-            <span class="pv-guide" />
-            <span class="pv-fav">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <rect
-                  x="2.5"
-                  y="2.5"
-                  width="11"
-                  height="11"
-                  rx="2.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-                <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-              </svg>
-            </span>
-            <span class="pv-title">Sidebery backup schema reference</span>
-          </div>
-        </template>
-      </div>
     </div>
 
     <div class="surface-panel">
@@ -506,7 +371,7 @@ onUnmounted(() => {
             <div class="tc-meta">
               <span class="tc-name">{{ tc.name }}</span>
               <span class="tc-tag">
-                {{ tc.scheme === 'dark' ? 'Dark' : 'Light' }}{{ tc.isModifiedPreset ? ' · Edited' : '' }}
+                {{ tc.scheme === 'dark' ? 'Dark' : 'Light' }}{{ tc.isModifiedPreset ? ' (Edited)' : '' }}
               </span>
             </div>
           </button>
@@ -668,31 +533,6 @@ onUnmounted(() => {
 
       <div class="setting-row">
         <div>
-          <div class="label">Row density</div>
-          <div class="desc">Compact fits more open tabs into a single screen height.</div>
-        </div>
-        <div class="seg-group" role="radiogroup" aria-label="Row density">
-          <button
-            type="button"
-            class="seg-btn"
-            :class="{ active: settings.density === 'comfortable' }"
-            @click="emit('updateSetting', 'density', 'comfortable')"
-          >
-            Comfortable
-          </button>
-          <button
-            type="button"
-            class="seg-btn"
-            :class="{ active: settings.density === 'compact' }"
-            @click="emit('updateSetting', 'density', 'compact')"
-          >
-            Compact
-          </button>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div>
           <div class="label">Text size</div>
           <div class="desc">Font size in the side panel and Quick Search popup.</div>
         </div>
@@ -733,8 +573,8 @@ onUnmounted(() => {
 
       <div class="setting-row">
         <div>
-          <div class="label">Toolbar icon size</div>
-          <div class="desc">Navigation icons in the top utility strip.</div>
+          <div class="label">Panel button size</div>
+          <div class="desc">Icon size for the panel buttons in the side panel and Quick Search bar.</div>
         </div>
         <div class="range-wrap">
           <input
@@ -792,7 +632,7 @@ onUnmounted(() => {
 
       <label class="setting-row check-row">
         <div>
-          <div class="label">Show tab counts on group pills</div>
+          <div class="label">Show tab counts on group tabs</div>
           <div class="desc">Display the number of open tabs next to each group name.</div>
         </div>
         <input
@@ -868,179 +708,11 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.live-preview {
-  border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  background: var(--bg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  font-size: var(--pv-font);
-}
-
-.pv-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-}
-
-.pv-pills {
-  display: flex;
-  gap: 5px;
-}
-
-.pv-pill {
-  --pill-color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--pill-color) 62%, var(--border));
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.pv-pill.active {
-  background: color-mix(in srgb, var(--pill-color) 15%, var(--surface));
-  border-color: var(--pill-color);
-  box-shadow: inset 0 0 0 0.5px var(--pill-color), var(--shadow-sm);
-  color: var(--text);
-}
-
-.pv-pill.active .pv-cnt {
-  color: var(--text);
-  opacity: 0.82;
-}
-
-.pv-cnt {
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.pv-utils {
-  display: flex;
-  gap: 6px;
-  color: var(--text-muted);
-}
-
-.pv-util svg {
-  width: var(--pv-ui-icon);
-  height: var(--pv-ui-icon);
-}
-
-.pv-tree {
-  padding: 7px 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.pv-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: var(--pv-row-h);
-  padding: 0 8px;
-  border-radius: 7px;
-  user-select: none;
-}
-
-.pv-row.active {
-  background: var(--bg-active);
-  cursor: pointer;
-}
-
-.pv-row.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 5px;
-  bottom: 5px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
-.pv-row.child {
-  padding-left: 24px;
-  color: var(--text-muted);
-}
-
-.pv-guide {
-  position: absolute;
-  left: 15px;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: var(--border-strong);
-}
-
-.pv-fold {
-  width: max(22px, var(--pv-icon));
-  height: max(22px, var(--pv-icon));
-  border-radius: 5px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pv-fold svg {
-  width: var(--pv-ctrl-icon);
-  height: var(--pv-ctrl-icon);
-  transition: transform 0.12s ease;
-}
-
-.pv-fold svg.folded {
-  transform: rotate(-90deg);
-}
-
-.pv-fav svg {
-  width: var(--pv-icon);
-  height: var(--pv-icon);
-}
-
-.pv-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pv-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--accent);
-}
-
-.pv-close {
-  display: inline-flex;
-  color: var(--text-muted);
-}
-
-.pv-close svg {
-  width: var(--pv-ctrl-icon);
-  height: var(--pv-ctrl-icon);
-}
-
 .theme-block {
-  padding: 15px 0 14px;
+  padding: 16px 0 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 
 .theme-block-head {
@@ -1060,9 +732,10 @@ onUnmounted(() => {
 
 .theme-editor {
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--bg);
-  padding: 14px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
+  padding: 15px;
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -1092,6 +765,7 @@ onUnmounted(() => {
   min-width: 190px;
   max-width: 240px;
   font-weight: 600;
+  background: var(--surface);
 }
 
 .theme-editor-actions {
@@ -1112,15 +786,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 9px;
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: var(--raise-shadow);
 }
 
 .token-well {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -1140,21 +815,22 @@ onUnmounted(() => {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 6px;
-  border: 1px solid rgba(128, 128, 128, 0.38);
+  border-radius: 7px;
+  border: 1px solid rgba(128, 128, 128, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .token-meta {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
 
 .token-label {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1163,10 +839,10 @@ onUnmounted(() => {
 
 .token-hex-input {
   width: 100%;
-  padding: 1px 4px;
+  padding: 2px 5px;
   margin-left: -4px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 5px;
   background-color: transparent;
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -1176,7 +852,8 @@ onUnmounted(() => {
 
 .token-hex-input:focus {
   border-color: var(--accent);
-  background-color: var(--bg);
+  background-color: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
 }
 
 .theme-grid {
@@ -1193,19 +870,27 @@ onUnmounted(() => {
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg);
+  box-shadow: var(--raise-shadow);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease,
+    transform 0.08s ease;
 }
 
 .theme-card:hover {
   border-color: var(--border-strong);
-  background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.theme-card:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .theme-card.selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), var(--raise-shadow);
   background: var(--surface);
 }
 
@@ -1215,8 +900,8 @@ onUnmounted(() => {
 }
 
 .tc-preview {
-  height: 48px;
-  border-radius: 6px;
+  height: 50px;
+  border-radius: 7px;
   border: 1px solid;
   overflow: hidden;
   display: flex;
@@ -1253,7 +938,7 @@ onUnmounted(() => {
 }
 
 .tc-top {
-  height: 13px;
+  height: 14px;
   padding: 0 5px;
   border-bottom: 1px solid;
   display: flex;
@@ -1283,9 +968,9 @@ onUnmounted(() => {
 }
 
 .tc-active-line {
-  height: 10px;
+  height: 11px;
   border-radius: 3px;
-  border-left: 2.5px solid;
+  border-left: 3px solid;
   display: flex;
   align-items: center;
   padding: 0 5px;
@@ -1342,10 +1027,11 @@ onUnmounted(() => {
 }
 
 .vivaldi-theme-note code {
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 5px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text);
@@ -1358,24 +1044,29 @@ onUnmounted(() => {
 .range-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
 }
 
 .range-wrap input[type='range'] {
-  width: 130px;
-  accent-color: var(--accent);
-  cursor: pointer;
+  width: 136px;
 }
 
 .range-val {
-  min-width: 36px;
-  text-align: right;
-  font-size: 12px;
-  color: var(--text-muted);
+  min-width: 44px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 780px) {
   .theme-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

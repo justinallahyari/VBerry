@@ -255,6 +255,7 @@ onUnmounted(() => {
     <template v-if="tabResults.length">
       <div class="section-label">
         <span>{{ isSearching ? 'Open tabs' : 'Recent tabs' }}</span>
+        <span class="section-rule" aria-hidden="true" />
         <span class="section-count">{{ tabResults.length }}</span>
       </div>
       <div
@@ -303,14 +304,17 @@ onUnmounted(() => {
               : 'var(--accent)',
           }"
         >
+          <span class="chip-bar" aria-hidden="true" />
           {{ tabGroupBadge(tab)?.title }}
         </span>
+        <kbd v-if="activeIndex === i" class="action-kbd" aria-hidden="true">Switch ↵</kbd>
       </div>
     </template>
 
     <template v-if="bookmarkResults.length">
       <div class="section-label">
         <span>{{ isSearching ? 'Bookmarks' : 'Saved bookmarks' }}</span>
+        <span class="section-rule" aria-hidden="true" />
         <span class="section-count">{{ bookmarkResults.length }}</span>
       </div>
       <div
@@ -327,12 +331,16 @@ onUnmounted(() => {
         <img class="fav" :src="getChromeFaviconUrl(node.url, 32)" alt="" />
         <span class="title">{{ node.title || node.url }}</span>
         <span v-if="shortHost(node.url)" class="host">{{ shortHost(node.url) }}</span>
+        <kbd v-if="activeIndex === bookmarkOffset + i" class="action-kbd" aria-hidden="true">
+          Open ↵
+        </kbd>
       </div>
     </template>
 
     <template v-if="historyResults.length">
       <div class="section-label">
         <span>{{ isSearching ? 'History' : 'Recently visited' }}</span>
+        <span class="section-rule" aria-hidden="true" />
         <span class="section-count">{{ historyResults.length }}</span>
       </div>
       <div
@@ -350,19 +358,24 @@ onUnmounted(() => {
         <span class="title">{{ item.title || item.url }}</span>
         <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
         <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
+        <kbd v-if="activeIndex === historyOffset + i" class="action-kbd" aria-hidden="true">
+          Open ↵
+        </kbd>
       </div>
     </template>
 
     <div v-if="flatRows.length === 0" class="empty">
-      <div class="empty-head">
-        {{ isSearching ? 'No matching results' : 'Ready to search' }}
-      </div>
-      <div class="empty-sub">
-        {{
-          isSearching
-            ? 'Check spelling or try searching by site domain.'
-            : 'Type any title or URL to search open tabs, bookmarks, and history.'
-        }}
+      <div class="empty-well">
+        <div class="empty-head">
+          {{ isSearching ? 'No matching results' : 'Ready to search' }}
+        </div>
+        <div class="empty-sub">
+          {{
+            isSearching
+              ? 'Check spelling or try searching by site domain.'
+              : 'Type any title or URL to search open tabs, bookmarks, and history.'
+          }}
+        </div>
       </div>
     </div>
   </div>
@@ -372,57 +385,62 @@ onUnmounted(() => {
 .list-view {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 0 14px;
+  padding: 5px 0 14px;
 }
 
 .section-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px 4px;
+  gap: 8px;
+  padding: 10px 12px 5px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
+.section-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .section-count {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 10.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+  padding: 0 6px;
+  height: 17px;
+  line-height: 17px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
+  color: var(--text-muted);
 }
 
 .row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: var(--tab-h);
   padding: 0 9px;
-  margin: 1px 6px;
-  border-radius: 7px;
+  margin: 1.5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
 }
 
 .row:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
+  border-color: var(--border);
 }
 
 .row.active {
-  background: var(--bg-active);
-}
-
-.row.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 5px;
-  bottom: 5px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--bg-active) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border-strong));
+  box-shadow: var(--raise-shadow);
 }
 
 .row.discarded .title,
@@ -430,20 +448,24 @@ onUnmounted(() => {
   opacity: 0.56;
 }
 
+.row.discarded .title {
+  font-style: italic;
+}
+
 .row.search-focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  background: var(--bg-selected);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
+  background: var(--surface);
 }
 
 .row.active.search-focus {
-  background: var(--bg-active);
+  background: color-mix(in srgb, var(--bg-active) 70%, var(--surface));
 }
 
 .fav {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3px;
+  border-radius: 3.5px;
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -463,6 +485,11 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.row.active .title,
+.row.search-focus .title {
+  font-weight: 500;
+}
+
 .host {
   font-size: 11px;
   color: var(--text-muted);
@@ -477,19 +504,29 @@ onUnmounted(() => {
   --chip-color: var(--accent);
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 500;
-  padding: 0 7px;
-  height: 19px;
+  padding: 0 7px 0 5px;
+  height: 20px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--chip-color) 70%, var(--border));
-  background: color-mix(in srgb, var(--chip-color) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--chip-color) 50%, var(--border));
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
   color: var(--text);
   max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chip-bar {
+  width: 3px;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--chip-color);
+  flex-shrink: 0;
 }
 
 .time {
@@ -499,8 +536,31 @@ onUnmounted(() => {
   flex-shrink: 0;
 }
 
+.action-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  background: var(--surface);
+  box-shadow: var(--kbd-shadow);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
 .empty {
-  padding: 36px 20px;
+  padding: 20px 12px;
+}
+
+.empty-well {
+  padding: 26px 18px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+  box-shadow: var(--well-shadow);
   text-align: center;
   color: var(--text-muted);
 }
@@ -514,6 +574,6 @@ onUnmounted(() => {
 
 .empty-sub {
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.48;
 }
 </style>

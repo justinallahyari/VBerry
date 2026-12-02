@@ -1,10 +1,10 @@
-/* Shared Preferences Studio layout & controls */
+/* Affordance Control Console — Shared Options Layout & Tactile Controls */
 .studio {
-  max-width: 1020px;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 32px 24px 80px;
+  padding: 32px 24px 88px;
   display: grid;
-  grid-template-columns: 215px minmax(0, 1fr);
+  grid-template-columns: 228px minmax(0, 1fr);
   gap: 36px;
   align-items: start;
 }
@@ -12,14 +12,14 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: 34px;
+  gap: 38px;
 }
 
 .section-block {
-  scroll-margin-top: 24px;
+  scroll-margin-top: 28px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
 }
 
 .section-head {
@@ -38,13 +38,13 @@
 .section-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .hint {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.5;
@@ -54,13 +54,13 @@
 .surface-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 11px;
-  padding: 2px 18px;
-  box-shadow: var(--shadow-sm);
+  border-radius: 13px;
+  padding: 2px 20px;
+  box-shadow: var(--raise-shadow);
 }
 
 .padded-panel {
-  padding: 18px;
+  padding: 20px;
 }
 
 .setting-row {
@@ -68,7 +68,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 13px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--border);
 }
 
@@ -80,9 +80,14 @@
   cursor: pointer;
 }
 
+.check-row:hover .label {
+  color: var(--accent);
+}
+
 .label {
-  font-weight: 500;
+  font-weight: 600;
   font-size: 13.5px;
+  transition: color 0.1s ease;
 }
 
 .desc {
@@ -90,70 +95,96 @@
   color: var(--text-muted);
   margin-top: 2px;
   max-width: 56ch;
+  line-height: 1.48;
 }
 
 .warn-inline {
   display: block;
   margin-top: 3px;
   color: var(--danger);
+  font-weight: 500;
 }
 
 .tip-line {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: 9px;
+  padding: 11px 15px;
+  border-radius: 10px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
   font-size: 12.5px;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.52;
 }
 
 .tip-line code {
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1.5px 6px;
+  border-radius: 5px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--kbd-shadow);
   font-family: var(--font-mono);
+  font-size: 11.5px;
   color: var(--text);
 }
 
+/* Tactile segmented rocker switch inside a recessed channel */
 .seg-group {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 3px;
+  border-radius: 9px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
   flex-shrink: 0;
+  gap: 2px;
 }
 
 .seg-btn {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  padding: 5px 11px;
-  border-radius: 6px;
+  padding: 5px 12px;
+  border-radius: 6.5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.seg-btn:hover:not(.active) {
+  color: var(--text);
 }
 
 .seg-btn.active {
   background: var(--surface);
+  border-color: var(--border-strong);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--raise-shadow);
 }
 
-.studio select,
+/* Raised select dropdown vs Recessed text/number input wells */
+.studio select {
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  outline: none;
+}
+
 .text-input,
 .rule-input,
 .num-input {
-  padding: 6px 10px;
+  padding: 7px 11px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  background-color: var(--bg);
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
   font-size: 12.5px;
   outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
 }
 
 .studio select:focus,
@@ -162,13 +193,15 @@
 .num-input:focus,
 .css-box:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  box-shadow: var(--well-focus);
   background-color: var(--surface);
 }
 
 .num-input {
-  width: 84px;
+  width: 88px;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .text-input {
@@ -182,20 +215,22 @@
   flex-wrap: wrap;
 }
 
+/* Physical pressable buttons */
 .file-btn,
 .btn-primary,
 .btn-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 14px;
-  border-radius: 7px;
+  padding: 7.5px 15px;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   border: 1px solid var(--border-strong);
   white-space: nowrap;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease,
+    transform 0.08s ease;
 }
 
 .file-btn,
@@ -203,6 +238,7 @@
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
 }
 
 .file-btn:hover,
@@ -210,39 +246,80 @@
   background: var(--accent-hover);
 }
 
+.file-btn:active,
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
 .btn-primary:disabled {
   opacity: 0.55;
   cursor: default;
+  box-shadow: none;
 }
 
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .btn-secondary:hover {
   background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.btn-secondary:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .btn-danger-ghost {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--danger);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 6px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .btn-danger-ghost:hover {
   background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .studio {
     grid-template-columns: 1fr;
     gap: 20px;
-    padding: 20px 16px 60px;
+    padding: 0 16px 64px;
+  }
+
+  .section-block {
+    scroll-margin-top: 112px;
+  }
+}
+
+@media (max-width: 540px) {
+  .setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .setting-row.check-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .surface-panel {
+    padding: 2px 14px;
+  }
+
+  .padded-panel {
+    padding: 14px;
   }
 }

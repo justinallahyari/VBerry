@@ -16,6 +16,14 @@ const newPanelTitle = ref('')
 const newPanelColor = ref<ChromeGroupColor>('blue')
 const newRulePatterns = ref<Record<string, string>>({})
 
+const STARTER_GROUPS: ReadonlyArray<{ title: string; color: ChromeGroupColor; rule: string }> = [
+  { title: 'Work', color: 'blue', rule: 'github.com' },
+  { title: 'Research', color: 'purple', rule: 'wikipedia.org' },
+  { title: 'Reading', color: 'green', rule: 'substack.com' },
+]
+
+const EXAMPLE_PATTERNS = ['github.com', 'docs.google.com', 'figma.com', 'linear.app']
+
 function colorLabel(color: ChromeGroupColor): string {
   return color.charAt(0).toUpperCase() + color.slice(1)
 }
@@ -37,6 +45,19 @@ async function addSavedPanel() {
   await commitPanels(next, 'Group added')
 }
 
+async function addStarterGroup(starter: (typeof STARTER_GROUPS)[number]) {
+  const next: SavedPanel[] = [
+    ...props.savedPanels,
+    {
+      id: uid('panel'),
+      title: starter.title,
+      color: starter.color,
+      moveRules: [{ id: uid('rule'), active: true, pattern: starter.rule }],
+    },
+  ]
+  await commitPanels(next, `${starter.title} group created`)
+}
+
 async function removeSavedPanel(id: string) {
   await commitPanels(
     props.savedPanels.filter(p => p.id !== id),
@@ -49,15 +70,18 @@ async function updatePanelColor(panel: SavedPanel, color: ChromeGroupColor) {
   await commitPanels(next, 'Saved')
 }
 
-async function addMoveRule(panel: SavedPanel) {
-  const pattern = (newRulePatterns.value[panel.id] ?? '').trim()
+async function addMoveRule(panel: SavedPanel, explicitPattern?: string) {
+  const pattern = (explicitPattern ?? newRulePatterns.value[panel.id] ?? '').trim()
   if (!pattern) return
+  if (panel.moveRules.some(r => r.pattern === pattern)) return
   const next = props.savedPanels.map(p =>
     p.id === panel.id
       ? { ...p, moveRules: [...p.moveRules, { id: uid('rule'), active: true, pattern }] }
       : p
   )
-  newRulePatterns.value[panel.id] = ''
+  if (!explicitPattern) {
+    newRulePatterns.value[panel.id] = ''
+  }
   await commitPanels(next, 'Rule added')
 }
 
@@ -75,8 +99,8 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
       <div>
         <h2>Saved groups &amp; auto-sorting</h2>
         <p class="hint">
-          Keep favorite groups pinned in your sidebar and route matching URLs into them
-          automatically.
+          Keep favorite workspaces pinned in your sidebar and route matching URLs into them
+          automatically whenever you open a link.
         </p>
       </div>
     </div>
@@ -88,7 +112,7 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
           placeholder="Group name (e.g. Work, Docs, Shopping)"
           class="text-input"
         />
-        <div class="swatch-strip" role="radiogroup" aria-label="New group color">
+        <div class="swatch-well" role="radiogroup" aria-label="New group color">
           <button
             v-for="c in CHROME_GROUP_COLORS"
             :key="c"
@@ -103,9 +127,25 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
         <button type="submit" class="btn-primary">Add group</button>
       </form>
 
-      <div v-if="savedPanels.length === 0" class="empty-inline">
-        No saved groups yet. Add one above to keep it pinned in your top bar or attach URL routing
-        rules.
+      <div v-if="savedPanels.length === 0" class="empty-starter">
+        <div class="starter-title">Start with a template workspace</div>
+        <p class="starter-sub">
+          Click any starter below to add a pinned group with a sample URL rule you can edit anytime.
+        </p>
+        <div class="starter-row">
+          <button
+            v-for="st in STARTER_GROUPS"
+            :key="st.title"
+            type="button"
+            class="starter-chip"
+            :style="{ '--st-color': `var(--grp-${st.color})` }"
+            @click="addStarterGroup(st)"
+          >
+            <span class="st-bar" />
+            <span class="st-name">+ {{ st.title }}</span>
+            <code class="st-rule">{{ st.rule }}</code>
+          </button>
+        </div>
       </div>
 
       <div
@@ -115,6 +155,7 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
         :style="{ '--panel-color': `var(--grp-${panel.color})` }"
       >
         <div class="panel-card-head">
+          <span class="panel-bar-rail" aria-hidden="true" />
           <strong>{{ panel.title }}</strong>
           <select
             :value="panel.color"
@@ -149,6 +190,18 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
             />
             <button type="submit" class="btn-secondary">Add rule</button>
           </form>
+          <div v-if="panel.moveRules.length === 0" class="example-row">
+            <span class="example-label">Quick examples:</span>
+            <button
+              v-for="ex in EXAMPLE_PATTERNS"
+              :key="ex"
+              type="button"
+              class="example-btn"
+              @click="addMoveRule(panel, ex)"
+            >
+              + {{ ex }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -164,19 +217,30 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
   flex-wrap: wrap;
 }
 
-.swatch-strip {
-  display: flex;
+.swatch-well {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
 }
 
 .mini-swatch {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
-  border: none;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.16);
   cursor: pointer;
   padding: 0;
+  transition: transform var(--dur-instant) var(--ease-snap);
+}
+
+.mini-swatch:hover {
+  transform: scale(1.12);
 }
 
 .mini-swatch.selected {
@@ -184,19 +248,94 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
   outline-offset: 2px;
 }
 
-.empty-inline {
-  padding: 12px 0 4px;
+.empty-starter {
+  padding: 16px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.starter-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.starter-sub {
+  margin: 0;
+  font-size: 12px;
   color: var(--text-muted);
-  font-size: 12.5px;
+}
+
+.starter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.starter-chip {
+  --st-color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px 6px 9px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--st-color) 48%, var(--border-strong));
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
+}
+
+.starter-chip:hover {
+  border-color: var(--st-color);
+  box-shadow: var(--raise-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.starter-chip:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
+.st-bar {
+  width: 3.5px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background: var(--st-color);
+  flex-shrink: 0;
+}
+
+.st-rule {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .panel-card {
   --panel-color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--panel-color) 65%, var(--border));
-  border-radius: 9px;
-  padding: 12px 14px;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--panel-color) 45%, var(--border-strong));
+  border-left: 4px solid var(--panel-color);
+  border-radius: 11px;
+  padding: 13px 15px;
   background: var(--bg);
-  margin-top: 10px;
+  box-shadow: var(--raise-shadow);
+  margin-top: 11px;
+  animation: vb-pop-in var(--dur-fast) var(--ease-out);
 }
 
 .panel-card-head {
@@ -204,6 +343,15 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
   align-items: center;
   gap: 9px;
   margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.panel-bar-rail {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--panel-color);
+  flex-shrink: 0;
 }
 
 .panel-card-head strong {
@@ -227,11 +375,13 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px;
-  border-radius: 99px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--raise-shadow);
   font-size: 12px;
+  animation: vb-pop-in var(--dur-instant) var(--ease-snap);
 }
 
 .rule-chip code {
@@ -242,9 +392,11 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
 .rule-chip button {
   border: none;
   background: transparent;
-  cursor: pointer;
   color: var(--text-muted);
+  cursor: pointer;
   padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .rule-chip button:hover {
@@ -258,7 +410,42 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
 
 .rule-input {
   flex: 1;
+  min-width: 0;
+}
+
+.example-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.example-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.example-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap),
+    box-shadow var(--dur-instant) var(--ease-snap);
+}
+
+.example-btn:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: var(--raise-shadow);
 }
 </style>

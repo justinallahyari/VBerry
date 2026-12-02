@@ -51,9 +51,38 @@ export function normalizeSettings(raw: unknown): Settings {
     !Array.isArray(obj.themeOverrides)
       ? (obj.themeOverrides as Settings['themeOverrides'])
       : {}
+  const isEdgePos = (v: unknown): v is 'top' | 'bottom' | 'left' | 'right' =>
+    v === 'top' || v === 'bottom' || v === 'left' || v === 'right'
+  const clampBarSize = (v: unknown, min: number, max: number, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : fallback
+
+  const validDockPos = isEdgePos(obj.panelButtonsPosition)
+    ? obj.panelButtonsPosition
+    : DEFAULT_SETTINGS.panelButtonsPosition
+  const validGroupsPos = isEdgePos(obj.groupsBarPosition)
+    ? obj.groupsBarPosition
+    : DEFAULT_SETTINGS.groupsBarPosition
+  const validSearchPos =
+    obj.searchBarPosition === 'top' || obj.searchBarPosition === 'bottom'
+      ? obj.searchBarPosition
+      : DEFAULT_SETTINGS.searchBarPosition
+  const combinePanelsAndGroups =
+    typeof obj.combinePanelsAndGroups === 'boolean'
+      ? obj.combinePanelsAndGroups
+      : DEFAULT_SETTINGS.combinePanelsAndGroups
+  const panelBarSize = clampBarSize(obj.panelBarSize, 30, 80, DEFAULT_SETTINGS.panelBarSize)
+  const groupsBarSize = clampBarSize(obj.groupsBarSize, 30, 160, DEFAULT_SETTINGS.groupsBarSize)
+  const searchBarSize = clampBarSize(obj.searchBarSize, 30, 72, DEFAULT_SETTINGS.searchBarSize)
   return {
     ...DEFAULT_SETTINGS,
     ...(obj as Partial<Settings>),
+    combinePanelsAndGroups,
+    panelButtonsPosition: validDockPos,
+    groupsBarPosition: validGroupsPos,
+    searchBarPosition: validSearchPos,
+    panelBarSize,
+    groupsBarSize,
+    searchBarSize,
     customThemes: toArray(obj.customThemes),
     themeOverrides: overrides,
   }

@@ -118,7 +118,7 @@ onUnmounted(() => {
             d="M8 3v10M3 8h10"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.7"
+            stroke-width="1.8"
             stroke-linecap="round"
           />
         </svg>
@@ -128,11 +128,12 @@ onUnmounted(() => {
     </div>
 
     <div v-if="snapshots.length === 0" class="empty">
-      <div class="empty-title">No snapshots saved yet</div>
-      <p class="empty-sub">
-        Save your open windows, groups, and nested tab trees anytime — or import an existing
-        Sidebery backup.
-      </p>
+      <div class="empty-well">
+        <div class="empty-title">No snapshots saved yet</div>
+        <p class="empty-sub">
+          Capture open windows, groups, and nested tab trees anytime, or import a Sidebery backup.
+        </p>
+      </div>
     </div>
 
     <div
@@ -144,31 +145,32 @@ onUnmounted(() => {
       <button
         type="button"
         class="snap-header"
+        :aria-expanded="expandedId === snap.id"
         @click="expandedId = expandedId === snap.id ? null : snap.id"
         @contextmenu.prevent="emit('contextMenu', { kind: 'snapshot', snapshot: snap }, $event)"
       >
         <div class="snap-meta">
           <div class="snap-date">{{ formatRelativeDateTime(snap.time) }}</div>
           <div class="snap-info">
-            <span>{{ snap.windows.length }} win · {{ countTabs(snap) }} tabs</span>
+            <span class="meta-chip">
+              {{ snap.windows.length }} {{ snap.windows.length === 1 ? 'window' : 'windows' }}
+            </span>
+            <span class="meta-chip">{{ countTabs(snap) }} tabs</span>
             <span v-if="snap.source === 'sidebery'" class="tag">Sidebery</span>
           </div>
         </div>
-        <svg
-          class="chev"
-          :class="{ open: expandedId === snap.id }"
-          viewBox="0 0 16 16"
-          aria-hidden="true"
-        >
-          <path
-            d="m6 4 4 4-4 4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <span class="chev-well" aria-hidden="true">
+          <svg class="chev" :class="{ open: expandedId === snap.id }" viewBox="0 0 16 16">
+            <path
+              d="m6 4 4 4-4 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
       </button>
 
       <div v-if="expandedId === snap.id" class="snap-body">
@@ -198,6 +200,7 @@ onUnmounted(() => {
           <div v-if="win.pinned.length" class="snap-group">
             <div class="snap-group-head">
               <span class="g-pill" style="--pill-color: var(--accent)">
+                <span class="g-swatch" aria-hidden="true" />
                 Pinned ({{ win.pinned.length }})
               </span>
             </div>
@@ -223,6 +226,7 @@ onUnmounted(() => {
                   '--pill-color': g.ungrouped ? 'var(--accent)' : `var(--grp-${g.color})`,
                 }"
               >
+                <span class="g-swatch" aria-hidden="true" />
                 {{ g.title }} ({{ g.tabs.length }})
               </span>
               <button type="button" class="link-btn" @click="restoreGroup(g)">
@@ -254,12 +258,12 @@ onUnmounted(() => {
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .snap-toolbar {
   display: flex;
-  gap: 6px;
+  gap: 7px;
 }
 
 .primary-btn,
@@ -267,14 +271,15 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 7px 11px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
+  font-weight: 600;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease,
+    transform 0.08s ease;
 }
 
 .primary-btn {
@@ -282,6 +287,7 @@ onUnmounted(() => {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
+  box-shadow: var(--accent-key-shadow);
 }
 
 .primary-btn svg {
@@ -293,8 +299,13 @@ onUnmounted(() => {
   background: var(--accent-hover);
 }
 
+.primary-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
 .primary-btn:disabled {
-  opacity: 0.65;
+  opacity: 0.6;
   cursor: default;
 }
 
@@ -302,18 +313,26 @@ onUnmounted(() => {
   flex: 1;
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
 }
 
 .secondary-btn:hover {
   background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.secondary-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .snap-card {
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--raise-shadow);
   overflow: hidden;
+  transition: border-color 0.12s ease;
 }
 
 .snap-card.expanded {
@@ -328,12 +347,14 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 11px;
+  gap: 8px;
+  padding: 10px 11px;
   cursor: pointer;
+  transition: background-color 0.1s ease;
 }
 
 .snap-header:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--bg-hover) 60%, transparent);
 }
 
 .snap-header:focus-visible {
@@ -348,21 +369,42 @@ onUnmounted(() => {
 }
 
 .snap-info {
-  margin-top: 1px;
+  margin-top: 4px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.meta-chip {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+
+.chev-well {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--raise-shadow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .chev {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   color: var(--text-muted);
-  flex-shrink: 0;
-  transition: transform 0.12s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), color 0.12s ease;
 }
 
 .chev.open {
@@ -371,49 +413,59 @@ onUnmounted(() => {
 }
 
 .tag {
-  padding: 1px 6px;
-  border-radius: 99px;
+  padding: 1px 7px;
+  border-radius: 5px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
 }
 
 .snap-body {
   border-top: 1px solid var(--border);
-  padding: 9px 11px;
+  padding: 10px 11px;
   background: var(--bg);
+  box-shadow: var(--well-shadow);
 }
 
 .snap-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .mini-btn {
-  padding: 4px 8px;
+  padding: 5px 9px;
   font-size: 11px;
-  font-weight: 500;
-  border-radius: 5px;
-  border: 1px solid var(--border);
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow);
   cursor: pointer;
+  transition: background-color 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
 }
 
 .mini-btn:hover {
   background: var(--bg-hover);
 }
 
+.mini-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
+}
+
 .mini-btn.accent-mini {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-text);
+  box-shadow: var(--accent-key-shadow);
 }
 
 .mini-btn.accent-mini:hover {
-  background: var(--accent-soft);
+  background: var(--accent-hover);
 }
 
 .mini-btn.danger {
@@ -422,11 +474,11 @@ onUnmounted(() => {
 
 .mini-btn.danger:hover {
   background: var(--danger-soft);
-  border-color: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 
 .snap-group {
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 
 .snap-group-head {
@@ -436,19 +488,21 @@ onUnmounted(() => {
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .g-pill {
   --pill-color: var(--accent);
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   min-width: 0;
   max-width: 100%;
-  padding: 1px 7px;
+  padding: 2px 8px 2px 6px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--pill-color) 70%, var(--border));
-  background: color-mix(in srgb, var(--pill-color) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--pill-color) 52%, var(--border));
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text);
@@ -457,18 +511,29 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.g-swatch {
+  width: 3px;
+  height: 11px;
+  border-radius: 99px;
+  background: var(--pill-color);
+  flex-shrink: 0;
+}
+
 .link-btn {
-  border: none;
-  background: transparent;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--accent);
+  box-shadow: var(--raise-shadow);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  padding: 1px 4px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  flex-shrink: 0;
 }
 
 .link-btn:hover {
+  border-color: var(--accent);
   background: var(--accent-soft);
 }
 
@@ -479,7 +544,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 2px 0;
+  padding: 2.5px 0;
 }
 
 .snap-tab.nested::before {
@@ -488,7 +553,7 @@ onUnmounted(() => {
   left: 6px;
   top: 0;
   bottom: 0;
-  width: 1px;
+  width: 1.5px;
   background: var(--border-strong);
 }
 
@@ -497,19 +562,27 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin: 6px 0 5px;
-  padding-bottom: 3px;
+  margin: 6px 0 6px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
 
 .win-title {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
 .empty {
-  padding: 32px 16px;
+  padding: 12px 2px;
+}
+
+.empty-well {
+  padding: 26px 18px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+  box-shadow: var(--well-shadow);
   text-align: center;
   color: var(--text-muted);
 }
@@ -525,6 +598,6 @@ onUnmounted(() => {
   margin: 0 auto;
   max-width: 240px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.48;
 }
 </style>

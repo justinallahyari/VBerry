@@ -26,6 +26,7 @@ import {
 } from '@/shared/storage'
 import { reconcileSync } from '@/shared/sync'
 import { isVivaldi } from '@/shared/env'
+import LayoutSection from './components/LayoutSection.vue'
 import AppearanceSection from './components/AppearanceSection.vue'
 import GroupsSection from './components/GroupsSection.vue'
 import SyncSection from './components/SyncSection.vue'
@@ -44,6 +45,7 @@ const activeSection = ref('sec-shortcuts')
 const SECTIONS = [
   { id: 'sec-shortcuts', label: 'Shortcuts' },
   { id: 'sec-search', label: 'Quick Search' },
+  { id: 'sec-layout', label: 'Layout' },
   { id: 'sec-appearance', label: 'Appearance & tabs' },
   { id: 'sec-groups', label: 'Groups & rules' },
   { id: 'sec-snapshots', label: 'Snapshots' },
@@ -177,6 +179,12 @@ async function load() {
   } else if (location.hash === '#sync') {
     activeSection.value = 'sec-sync'
     setTimeout(() => scrollToSection('sec-sync'), 60)
+  } else if (location.hash.startsWith('#sec-')) {
+    const secId = location.hash.slice(1)
+    if (SECTIONS.some(sec => sec.id === secId)) {
+      activeSection.value = secId
+      setTimeout(() => scrollToSection(secId), 60)
+    }
   }
   if (sc.enabled && sm.lastSyncedAt === null) {
     void runSyncNow(true)
@@ -185,6 +193,13 @@ async function load() {
 
 function patchLocalSettings(patch: Partial<Settings>) {
   settings.value = { ...settings.value, ...patch }
+}
+
+async function updateSettingsBatch(patch: Partial<Settings>) {
+  settings.value = { ...settings.value, ...patch }
+  await saveSettings(patch)
+  applyVisualTheme(settings.value)
+  flashStatus('Saved')
 }
 
 async function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -247,14 +262,16 @@ onUnmounted(() => {
 
 <template>
   <div class="studio">
-    <!-- Sticky Navigation Rail -->
+    <!-- Sticky Tactile Control Rail -->
     <aside class="rail">
       <div class="rail-inner">
         <div class="brand">
-          <img class="logo" src="/icons/icon-128.png" alt="VBerry" />
+          <div class="logo-bezel">
+            <img class="logo" src="/icons/icon-128.png" alt="VBerry" />
+          </div>
           <div>
             <div class="brand-name">VBerry</div>
-            <div class="brand-sub">Preferences</div>
+            <div class="brand-sub">Control Console</div>
           </div>
         </div>
 
@@ -272,14 +289,14 @@ onUnmounted(() => {
         </nav>
 
         <div class="rail-foot">
-          <div class="env-badge">
-            <span class="env-dot" />
-            <span>{{ vivaldiDetected ? 'Vivaldi mode active' : 'Chromium mode active' }}</span>
-          </div>
-          <button type="button" class="guide-link" @click="openWelcomeGuide">
-            Open welcome guide
+          <button type="button" class="guide-btn" @click="openWelcomeGuide">
+            Setup guide
           </button>
-          <div v-if="statusMsg" class="status-pill" role="status">{{ statusMsg }}</div>
+
+          <div v-if="statusMsg" class="status-pill" role="status">
+            <span class="status-dot" aria-hidden="true" />
+            <span>{{ statusMsg }}</span>
+          </div>
         </div>
       </div>
     </aside>
@@ -292,19 +309,21 @@ onUnmounted(() => {
           <div>
             <h2>Keyboard shortcuts</h2>
             <p class="hint">
-              Assign keys in your browser's extension shortcuts page. This list refreshes
-              automatically when you switch back.
+              Bind keys on your browser's extension shortcuts page. Assigned keys refresh
+              automatically when you return here.
             </p>
           </div>
           <button type="button" class="btn-primary" @click="openShortcutsPage">
-            Set shortcuts
+            Configure shortcuts
           </button>
         </div>
 
         <div class="surface-panel">
           <div v-for="cmd in commands" :key="cmd.name" class="setting-row">
             <div class="label">{{ commandLabel(cmd) }}</div>
-            <kbd class="kbd" :class="{ unset: !cmd.shortcut }">{{ cmd.shortcut || 'Not set' }}</kbd>
+            <kbd class="kbd" :class="{ unset: !cmd.shortcut }">
+              {{ cmd.shortcut || 'Unassigned' }}
+            </kbd>
           </div>
         </div>
 
@@ -325,7 +344,7 @@ onUnmounted(() => {
         <div class="section-head">
           <div>
             <h2>Quick Search</h2>
-            <p class="hint">Control what opens first and which sources are searched together.</p>
+            <p class="hint">Choose which view opens first and which sources are searched together.</p>
           </div>
         </div>
 
@@ -467,26 +486,6 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
-
-            <label class="setting-row check-row">
-              <div>
-                <div class="label">Keep Unified Search in popup only</div>
-                <div class="desc">
-                  Hide the Unified Search icon from the side panel while keeping it in Quick Search.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                class="vb-switch"
-                :checked="settings.hideUnifiedSearchInSidePanel"
-                @change="
-                  updateSetting(
-                    'hideUnifiedSearchInSidePanel',
-                    ($event.target as HTMLInputElement).checked
-                  )
-                "
-              />
-            </label>
           </template>
 
           <label class="setting-row check-row">
@@ -523,7 +522,7 @@ onUnmounted(() => {
           <label class="setting-row check-row">
             <div>
               <div class="label">Keep search focused when switching popup views</div>
-              <div class="desc">Leave the cursor in the search box when clicking group pills.</div>
+              <div class="desc">Leave the cursor in the search box when clicking group tabs.</div>
             </div>
             <input
               type="checkbox"
@@ -596,6 +595,12 @@ onUnmounted(() => {
           </div>
         </div>
       </section>
+
+      <LayoutSection
+        :settings="settings"
+        @update-setting="(k, v) => updateSetting(k, v as never)"
+        @update-settings-batch="updateSettingsBatch"
+      />
 
       <AppearanceSection
         :settings="settings"
@@ -697,76 +702,95 @@ onUnmounted(() => {
 .rail-inner {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 6px;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.logo-bezel {
+  width: 42px;
+  height: 42px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--raise-shadow);
+  flex-shrink: 0;
 }
 
 .logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  display: block;
 }
 
 .brand-name {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 17px;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
 }
 
 .brand-sub {
   font-size: 12px;
   color: var(--text-muted);
+  margin-top: 2px;
 }
 
+/* Recessed instrument navigation channel */
 .rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
 }
 
 .nav-item {
   position: relative;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   text-align: left;
-  padding: 7px 11px;
-  border-radius: 7px;
+  padding: 8px 12px;
+  border-radius: 7.5px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.1s ease, color 0.1s ease;
+  transition: background-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease,
+    border-color 0.1s ease;
 }
 
 .nav-item:hover {
-  background: var(--bg-hover);
   color: var(--text);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
 
 .nav-item.active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border);
-  padding: 6px 10px;
+  font-weight: 600;
+  border-color: var(--border-strong);
+  box-shadow: var(--raise-shadow);
 }
 
 .nav-item.active::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
+  left: -1px;
+  top: 7px;
+  bottom: 7px;
+  width: 3.5px;
   border-radius: 0 3px 3px 0;
   background: var(--accent);
 }
@@ -776,73 +800,86 @@ onUnmounted(() => {
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
-.env-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  padding: 0 4px;
-}
-
-.env-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-  flex-shrink: 0;
-}
-
-.guide-link {
-  align-self: flex-start;
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font-size: 12.5px;
-  font-weight: 500;
-  padding: 2px 4px;
+.guide-btn {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--raise-shadow);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 12px;
+  text-align: center;
   cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
-.guide-link:hover {
-  text-decoration: underline;
+.guide-btn:hover {
+  background: var(--bg-hover);
+  box-shadow: var(--raise-shadow-hover);
+}
+
+.guide-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--press-shadow);
 }
 
 .status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   align-self: flex-start;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 11.5px;
   font-weight: 600;
+  animation: vb-pop-in var(--dur-fast) var(--ease-snap);
 }
 
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Mechanical 3D Keycaps & Empty Key Sockets */
 .kbd {
-  padding: 3px 10px;
+  padding: 4px 11px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--bg-subtle);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: var(--kbd-shadow);
   font-family: var(--font-mono);
   font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .kbd.unset {
   color: var(--text-muted);
   border-style: dashed;
-  background: transparent;
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
+  font-weight: 500;
 }
 
 .nested-box {
-  margin: 4px 0 8px;
-  padding: 12px 14px;
+  margin: 4px 0 10px;
+  padding: 13px 15px;
   border: 1px solid var(--border);
-  background: var(--bg);
-  border-radius: 9px;
+  background: var(--bg-subtle);
+  box-shadow: var(--well-shadow);
+  border-radius: 10px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -858,30 +895,31 @@ onUnmounted(() => {
 
 .nested-title {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
 .chip-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .chip-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 7px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
   color: var(--text-muted);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   user-select: none;
-  transition: border-color 0.1s ease, background-color 0.1s ease, color 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease, color 0.1s ease,
+    box-shadow 0.1s ease;
 }
 
 .chip-toggle input {
@@ -890,28 +928,50 @@ onUnmounted(() => {
 }
 
 .chip-toggle.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
+  background: var(--surface);
   color: var(--text);
+  box-shadow: var(--raise-shadow), inset 0 -2px 0 var(--accent);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .rail {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -16px;
+    padding: 12px 16px 10px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .rail-inner {
+    gap: 10px;
   }
 
   .rail-nav {
     flex-direction: row;
     overflow-x: auto;
-    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .rail-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .nav-item {
     white-space: nowrap;
+    padding: 6px 11px;
   }
 
   .nav-item.active::before {
     display: none;
+  }
+
+  .rail-foot {
+    padding-top: 0;
+    border-top: none;
   }
 }
 </style>

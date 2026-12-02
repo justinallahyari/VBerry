@@ -80,6 +80,7 @@ onMounted(load)
     <template v-if="!query.trim() && recentlyClosed.length">
       <div class="section-label">
         <span>Recently closed</span>
+        <span class="section-rule" aria-hidden="true" />
         <span class="section-count">{{ recentlyClosed.length }}</span>
       </div>
       <div
@@ -117,10 +118,13 @@ onMounted(load)
 
     <div class="section-label">
       <span>{{ query.trim() ? 'Matching history' : 'Browsing history' }}</span>
+      <span class="section-rule" aria-hidden="true" />
       <span v-if="historyItems.length" class="section-count">{{ historyItems.length }}</span>
     </div>
     <div v-if="historyItems.length === 0" class="empty">
-      {{ query.trim() ? `No history matches “${query.trim()}”.` : 'No recent history entries.' }}
+      <div class="empty-well">
+        {{ query.trim() ? `No history matches “${query.trim()}”.` : 'No recent history entries.' }}
+      </div>
     </div>
     <div
       v-for="(item, idx) in historyItems"
@@ -137,6 +141,7 @@ onMounted(load)
       <span class="title">{{ item.title || item.url }}</span>
       <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
       <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
+      <kbd v-if="activeIndex === idx" class="action-kbd" aria-hidden="true">Open ↵</kbd>
     </div>
   </div>
 </template>
@@ -145,53 +150,67 @@ onMounted(load)
 .list-view {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 0 16px;
+  padding: 5px 0 16px;
 }
 
 .section-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px 4px;
+  gap: 8px;
+  padding: 10px 12px 5px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
+.section-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .section-count {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 10.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+  padding: 0 6px;
+  height: 17px;
+  line-height: 17px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
+  color: var(--text-muted);
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: var(--tab-h);
   padding: 0 9px;
-  margin: 1px 6px;
-  border-radius: 7px;
+  margin: 1.5px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
 }
 
 .row:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
+  border-color: var(--border);
 }
 
 .row.search-focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  background: var(--bg-selected);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
+  background: var(--surface);
 }
 
 .fav {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3px;
+  border-radius: 3.5px;
   flex-shrink: 0;
 }
 
@@ -210,20 +229,24 @@ onMounted(load)
   white-space: nowrap;
 }
 
+/* Always-discoverable tactile Reopen affordance */
 .reopen-pill {
-  opacity: 0;
   font-size: 10.5px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-weight: 600;
+  padding: 1.5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  color: var(--text-muted);
   flex-shrink: 0;
-  transition: opacity 0.1s ease;
+  transition: border-color 0.1s ease, color 0.1s ease, background-color 0.1s ease;
 }
 
 .closed-row:hover .reopen-pill {
-  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .host {
@@ -243,8 +266,31 @@ onMounted(load)
   flex-shrink: 0;
 }
 
+.action-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  background: var(--surface);
+  box-shadow: var(--kbd-shadow);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
 .empty {
-  padding: 30px 16px;
+  padding: 18px 12px;
+}
+
+.empty-well {
+  padding: 24px 16px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+  box-shadow: var(--well-shadow);
   text-align: center;
   color: var(--text-muted);
   font-size: 12.5px;

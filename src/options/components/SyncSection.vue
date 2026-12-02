@@ -84,15 +84,14 @@ async function openBrowserSyncSettings() {
             </span>
           </div>
           <div class="sync-subline">
-            <span>Last synced: {{ formatSyncTimestamp(syncMeta.lastSyncedAt) }}</span>
+            <span class="sync-chip">Last synced: {{ formatSyncTimestamp(syncMeta.lastSyncedAt) }}</span>
             <template v-if="syncConfig.enabled && syncConfig.syncSnapshots">
-              <span>·</span>
-              <span v-if="syncMeta.syncedSnapshotCount < syncMeta.totalSnapshotCount">
+              <span v-if="syncMeta.syncedSnapshotCount < syncMeta.totalSnapshotCount" class="sync-chip">
                 Newest {{ syncMeta.syncedSnapshotCount }} of
                 {{ syncMeta.totalSnapshotCount }} snapshots synced (all
                 {{ syncMeta.totalSnapshotCount }} kept locally)
               </span>
-              <span v-else>
+              <span v-else class="sync-chip">
                 {{ syncMeta.syncedSnapshotCount }}
                 {{ syncMeta.syncedSnapshotCount === 1 ? 'snapshot' : 'snapshots' }} synced
               </span>
@@ -192,14 +191,14 @@ async function openBrowserSyncSettings() {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 15px 0 14px;
+  padding: 16px 0 15px;
   flex-wrap: wrap;
 }
 
 .sync-status-main {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   min-width: 220px;
   flex: 1;
 }
@@ -207,28 +206,31 @@ async function openBrowserSyncSettings() {
 .sync-headline {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .sync-state-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-soft);
   flex-shrink: 0;
 }
 
 .sync-state-dot.paused {
   background: var(--text-muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-muted) 18%, transparent);
 }
 
 .sync-state-dot.err {
   background: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
 }
 
 .sync-headline-text {
-  font-weight: 600;
-  font-size: 13.5px;
+  font-weight: 650;
+  font-size: 14px;
 }
 
 .sync-subline {
@@ -236,9 +238,17 @@ async function openBrowserSyncSettings() {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.sync-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
 }
 
 .sync-meter-wrap {
@@ -246,13 +256,14 @@ async function openBrowserSyncSettings() {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  min-width: 140px;
+  min-width: 152px;
 }
 
 .sync-meter-nums {
   display: flex;
   align-items: baseline;
   gap: 4px;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -264,12 +275,14 @@ async function openBrowserSyncSettings() {
 }
 
 .sync-meter-track {
-  width: 140px;
-  height: 5px;
+  width: 152px;
+  height: 8px;
   border-radius: 99px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
   overflow: hidden;
+  padding: 1px;
 }
 
 .sync-meter-fill {

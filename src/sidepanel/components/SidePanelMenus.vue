@@ -146,7 +146,10 @@ watch(
       <div class="ctx-label">Move to group</div>
     </template>
     <button type="button" @click="emit('tabAction', 'move-group', UNGROUPED_ID)">
-      <span class="ctx-group-pill" style="--pill-color: var(--accent)">Tabs (ungrouped)</span>
+      <span class="ctx-group-pill" style="--pill-color: var(--accent)">
+        <span class="ctx-swatch" aria-hidden="true" />
+        Tabs (ungrouped)
+      </span>
     </button>
     <button
       v-for="g in groups"
@@ -155,6 +158,7 @@ watch(
       @click="emit('tabAction', 'move-group', g.id)"
     >
       <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${g.color})` }">
+        <span class="ctx-swatch" aria-hidden="true" />
         {{ g.title || 'Group' }}
       </span>
     </button>
@@ -165,6 +169,7 @@ watch(
       @click="emit('tabAction', 'move-group', sp)"
     >
       <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${sp.color})` }">
+        <span class="ctx-swatch" aria-hidden="true" />
         {{ sp.title }}
       </span>
     </button>
@@ -299,7 +304,10 @@ watch(
       <hr />
       <div class="ctx-label">Open in group</div>
       <button type="button" @click="emit('itemAction', 'open-in-group', UNGROUPED_ID)">
-        <span class="ctx-group-pill" style="--pill-color: var(--accent)">Tabs (ungrouped)</span>
+        <span class="ctx-group-pill" style="--pill-color: var(--accent)">
+          <span class="ctx-swatch" aria-hidden="true" />
+          Tabs (ungrouped)
+        </span>
       </button>
       <button
         v-for="g in groups"
@@ -308,6 +316,7 @@ watch(
         @click="emit('itemAction', 'open-in-group', g.id)"
       >
         <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${g.color})` }">
+          <span class="ctx-swatch" aria-hidden="true" />
           {{ g.title || 'Group' }}
         </span>
       </button>
@@ -318,6 +327,7 @@ watch(
         @click="emit('itemAction', 'open-in-group', sp)"
       >
         <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${sp.color})` }">
+          <span class="ctx-swatch" aria-hidden="true" />
           {{ sp.title }}
         </span>
       </button>
@@ -435,17 +445,19 @@ watch(
 <style scoped>
 .ctx-menu {
   position: fixed;
-  min-width: 190px;
+  min-width: 198px;
   max-height: 82vh;
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border-radius: 10px;
   padding: 5px;
   box-shadow: var(--shadow);
   z-index: 50;
   display: flex;
   flex-direction: column;
+  gap: 1px;
+  animation: vb-pop-in var(--dur-instant) var(--ease-out);
 }
 
 .ctx-menu button {
@@ -453,19 +465,20 @@ watch(
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 5.5px 9px;
-  border: none;
-  border-radius: 6px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   text-align: left;
   cursor: pointer;
   font-size: 12.5px;
-  transition: background-color 0.08s ease;
+  transition: background-color 0.08s ease, border-color 0.08s ease;
 }
 
 .ctx-menu button:hover,
 .ctx-menu button:focus-visible {
   background: var(--bg-hover);
+  border-color: var(--border);
   outline: none;
 }
 
@@ -476,12 +489,13 @@ watch(
 .ctx-menu button.danger:hover,
 .ctx-menu button.danger:focus-visible {
   background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
 .ctx-menu hr {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 4px 2px;
+  margin: 4px 3px;
 }
 
 .ctx-label {
@@ -495,10 +509,11 @@ watch(
   --pill-color: var(--accent);
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
+  gap: 6px;
+  padding: 2px 8px 2px 6px;
   border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--pill-color) 70%, var(--border));
-  background: color-mix(in srgb, var(--pill-color) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--pill-color) 52%, var(--border));
+  background: var(--bg);
   font-size: 12px;
   font-weight: 500;
   color: var(--text);
@@ -506,6 +521,14 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ctx-swatch {
+  width: 3px;
+  height: 11px;
+  border-radius: 99px;
+  background: var(--pill-color);
+  flex-shrink: 0;
 }
 
 .ctx-win-btn {
@@ -520,8 +543,12 @@ watch(
 }
 
 .ctx-win-count {
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
   color: var(--text-muted);
   flex-shrink: 0;
 }

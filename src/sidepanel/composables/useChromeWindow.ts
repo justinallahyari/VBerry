@@ -102,6 +102,9 @@ function applyThemeAndCss(s: Settings): void {
   root.style.setProperty('--icon-size', `${s.iconSize}px`)
   root.style.setProperty('--ui-icon-size', `${s.uiIconSize}px`)
   root.style.setProperty('--tab-ctrl-icon-size', `${s.tabControlIconSize}px`)
+  root.style.setProperty('--panel-bar-size', `${s.panelBarSize}px`)
+  root.style.setProperty('--groups-bar-size', `${s.groupsBarSize}px`)
+  root.style.setProperty('--search-bar-size', `${s.searchBarSize}px`)
 
   let styleEl = document.getElementById('vberry-custom-css') as HTMLStyleElement | null
   if (s.customCss.trim()) {

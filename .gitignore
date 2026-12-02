@@ -2,6 +2,7 @@ _upstream_sidebery/
 node_modules/
 addon/
 dist/
+competition/
 .cache/
 .vite/
 coverage/
