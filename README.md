@@ -47,11 +47,6 @@
 - **Native Account Sync (Chrome & Vivaldi)**: Sync preferences, custom themes, saved groups & URL rules, and compressed non-destructive tab snapshots across devices using your **Google Account** (`Chrome Settings → Sync`) or **Vivaldi Account** (`Vivaldi Settings → Sync` with **Extensions** checked), with a live sync quota meter.
 - **Backup, Sidebery Import & Custom CSS**: Export and restore VBerry JSON backups anytime — or migrate existing groups, colors, auto-sorting rules, snapshots, settings, and custom CSS directly from [Sidebery](https://github.com/mbnuqw/sidebery).
 
-<p align="center">
-  <img src="./docs/screenshots/layout.png" alt="VBerry Configurable Layout Preferences" width="420" />
-  &nbsp;&nbsp;
-  <img src="./docs/screenshots/welcome.png" alt="VBerry Setup Guide" width="420" />
-</p>
 
 <p align="center">
   <img src="./docs/screenshots/settings.png" alt="VBerry Theme Gallery & Live Color Studio" width="405" />
