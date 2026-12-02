@@ -45,13 +45,19 @@ describe('toggle_side_panel background lifecycle', () => {
   let onWinRemoved: ReturnType<typeof makeEvent<(winId: number) => void>>
   let onTabActivated: ReturnType<typeof makeEvent<(info: { tabId: number; windowId: number }) => void>>
   let onTabCreated: ReturnType<typeof makeEvent<(tab: any) => void>>
+  let onTabRemoved: ReturnType<
+    typeof makeEvent<(id: number, info: { windowId: number; isWindowClosing: boolean }) => void>
+  >
+  let onTabUpdated: ReturnType<typeof makeEvent<(id: number, info: any, tab: any) => void>>
+  let onStartup: ReturnType<typeof makeEvent<() => void>>
   let onMenuClicked: ReturnType<typeof makeEvent<(info: any, tab?: any) => void>>
   let sidePanelOpen: ReturnType<typeof vi.fn>
   let sidePanelSetOptions: ReturnType<typeof vi.fn>
   let sendMessage: ReturnType<typeof vi.fn>
+  let localStore: Record<string, any>
   let sessionStore: Record<string, any>
   let tabsById: Map<number, any>
-  let windowsById: Map<number, { id: number; type: string; focused: boolean }>
+  let windowsById: Map<number, { id: number; type: string; focused: boolean; tabs?: any[] }>
   let inUserGesture = false
 
   function emitWithGesture<T extends (...args: any[]) => any>(
@@ -66,7 +72,13 @@ describe('toggle_side_panel background lifecycle', () => {
     }
   }
 
-  async function bootServiceWorker(opts?: { lastFocusedWinId?: number | null; enforceGesture?: boolean }) {
+  async function bootServiceWorker(opts?: {
+    lastFocusedWinId?: number | null
+    enforceGesture?: boolean
+    initialLocal?: Record<string, any>
+    initialSession?: Record<string, any>
+    initialWindows?: Array<{ id: number; type: string; focused: boolean; tabs?: any[] }>
+  }) {
     vi.resetModules()
     onCommand = makeEvent()
     onConnect = makeEvent()
@@ -75,9 +87,13 @@ describe('toggle_side_panel background lifecycle', () => {
     onWinRemoved = makeEvent()
     onTabActivated = makeEvent()
     onTabCreated = makeEvent()
+    onTabRemoved = makeEvent()
+    onTabUpdated = makeEvent()
+    onStartup = makeEvent()
     onMenuClicked = makeEvent()
     inUserGesture = false
-    sessionStore = {}
+    localStore = { ...(opts?.initialLocal ?? {}) }
+    sessionStore = { ...(opts?.initialSession ?? {}) }
     tabsById = new Map()
     sidePanelOpen = vi.fn(async () => {
       if (opts?.enforceGesture && !inUserGesture) {
@@ -86,11 +102,15 @@ describe('toggle_side_panel background lifecycle', () => {
     })
     sidePanelSetOptions = vi.fn(async () => {})
     sendMessage = vi.fn(async () => {})
-    windowsById = new Map([
-      [10, { id: 10, type: 'normal', focused: true }],
-      [20, { id: 20, type: 'normal', focused: false }],
-      [99, { id: 99, type: 'popup', focused: true }],
-    ])
+    windowsById = new Map(
+      (
+        opts?.initialWindows ?? [
+          { id: 10, type: 'normal', focused: true },
+          { id: 20, type: 'normal', focused: false },
+          { id: 99, type: 'popup', focused: true },
+        ]
+      ).map(w => [w.id, w])
+    )
 
     const lastFocusedWinId = opts?.lastFocusedWinId === undefined ? 10 : opts.lastFocusedWinId
 
@@ -99,7 +119,7 @@ describe('toggle_side_panel background lifecycle', () => {
         onConnect,
         onMessage: makeEvent(),
         onInstalled: makeEvent(),
-        onStartup: makeEvent(),
+        onStartup,
         sendMessage,
         getURL: vi.fn((p: string) => `chrome-extension://test/${p}`),
       },
@@ -132,12 +152,12 @@ describe('toggle_side_panel background lifecycle', () => {
       tabs: {
         onActivated: onTabActivated,
         onCreated: onTabCreated,
-        onRemoved: makeEvent(),
+        onRemoved: onTabRemoved,
         onMoved: makeEvent(),
         onAttached: makeEvent(),
         onDetached: makeEvent(),
         onReplaced: makeEvent(),
-        onUpdated: makeEvent(),
+        onUpdated: onTabUpdated,
         get: vi.fn(async (id: number) => {
           const t = tabsById.get(id)
           if (!t) throw new Error(`No tab ${id}`)
@@ -153,8 +173,16 @@ describe('toggle_side_panel background lifecycle', () => {
       },
       storage: {
         local: {
-          get: vi.fn(async () => ({})),
-          set: vi.fn(async () => {}),
+          get: vi.fn(async (key?: string | string[]) => {
+            if (!key) return { ...localStore }
+            if (typeof key === 'string') return key in localStore ? { [key]: localStore[key] } : {}
+            const out: Record<string, any> = {}
+            for (const k of key) if (k in localStore) out[k] = localStore[k]
+            return out
+          }),
+          set: vi.fn(async (patch: Record<string, any>) => {
+            Object.assign(localStore, patch)
+          }),
         },
         session: {
           get: vi.fn(async (key?: string | string[]) => {
@@ -166,6 +194,9 @@ describe('toggle_side_panel background lifecycle', () => {
           }),
           set: vi.fn(async (patch: Record<string, any>) => {
             Object.assign(sessionStore, patch)
+          }),
+          remove: vi.fn(async (keys: string | string[]) => {
+            for (const k of Array.isArray(keys) ? keys : [keys]) delete sessionStore[k]
           }),
         },
         onChanged: makeEvent(),
@@ -301,5 +332,79 @@ describe('toggle_side_panel background lifecycle', () => {
     await flushMicrotasks()
 
     expect(sessionStore.vberry_tree_meta).toEqual({ 101: { parentId: 100 } })
+  })
+
+  it('unfolds folded parent when an active child tab is created and reparents children when a tab is pinned', async () => {
+    await bootServiceWorker()
+    sessionStore.vberry_tree_meta = { 100: { folded: true } }
+    sessionStore.vberry_virtual_groups = { 100: 'panel_work' }
+    tabsById.set(100, { id: 100, windowId: 10, groupId: -1, pinned: false })
+
+    // Active child tab created under folded parent 100 unfolds 100
+    onTabCreated.emit({
+      id: 101,
+      windowId: 10,
+      groupId: -1,
+      pinned: false,
+      active: true,
+      openerTabId: 100,
+    })
+    await flushMicrotasks()
+    expect(sessionStore.vberry_tree_meta).toEqual({ 101: { parentId: 100 } })
+
+    // Pinning parent 100 reparents child 101 to root and clears virtual group on 100
+    onTabUpdated.emit(100, { pinned: true }, { id: 100, windowId: 10, pinned: true })
+    await flushMicrotasks()
+    expect(sessionStore.vberry_tree_meta).toEqual({})
+    expect(sessionStore.vberry_virtual_groups[100]).toBeUndefined()
+  })
+
+  it('ignores tabs.onRemoved during window close and restores trees when Chrome SessionRestore finishes after onStartup', async () => {
+    const persisted = [
+      {
+        tabs: [
+          { url: 'https://parent.example.com', level: 0 },
+          { url: 'https://child.example.com', level: 1, parentIdx: 0 },
+        ],
+      },
+    ]
+
+    // Cold startup: Chrome fires onStartup BEFORE restoring any normal window
+    await bootServiceWorker({
+      initialLocal: { vberry_last_session: persisted },
+      initialWindows: [],
+      lastFocusedWinId: null,
+    })
+    onStartup.emit()
+    await flushMicrotasks()
+
+    expect(sessionStore.vberry_session_restored).toBe(0)
+    expect(sessionStore.vberry_tree_meta).toBeUndefined()
+
+    // Chrome finishes restoring the window & tabs 100ms later
+    const restoredTabs = [
+      { id: 901, index: 0, windowId: 50, url: 'https://parent.example.com', pinned: false },
+      { id: 902, index: 1, windowId: 50, url: 'https://child.example.com', pinned: false },
+    ]
+    windowsById.set(50, { id: 50, type: 'normal', focused: true, tabs: restoredTabs })
+    onWinCreated.emit({ id: 50, type: 'normal', focused: true })
+    onTabCreated.emit(restoredTabs[0])
+    onTabCreated.emit(restoredTabs[1])
+
+    await new Promise(resolve => setTimeout(resolve, 220))
+    expect(sessionStore.vberry_tree_meta).toEqual({ 902: { parentId: 901 } })
+    expect(sessionStore.vberry_session_restored).toBe(true)
+
+    // Quitting / closing window fires tabs.onRemoved with isWindowClosing: true — must NOT flatten treeMeta
+    onTabRemoved.emit(901, { windowId: 50, isWindowClosing: true })
+    await flushMicrotasks()
+    expect(sessionStore.vberry_tree_meta).toEqual({ 902: { parentId: 901 } })
+
+    // Closing the last normal window resets sessionRestored so reopening a window can restore again
+    windowsById.delete(50)
+    onWinRemoved.emit(50)
+    await flushMicrotasks()
+    expect(sessionStore.vberry_session_restored).toBeUndefined()
+    expect(localStore.vberry_last_session).toEqual(persisted)
   })
 })

@@ -11,7 +11,7 @@ import {
 import { reconcileSync } from '@/shared/sync'
 import { createNewTab, getTargetWindowId } from '@/shared/env'
 import { searchNonTrashBookmarks } from '@/shared/bookmarks'
-import { matchesMoveRule, reparentOnRemove } from '@/shared/tree'
+import { matchesMoveRule, reparentOnRemove, unfoldAncestors } from '@/shared/tree'
 import {
   assignTabsToVirtualGroup,
   captureSnapshot,
@@ -53,9 +53,10 @@ chrome.windows?.onCreated?.addListener(win => {
   if (win.id === undefined || win.id < 0) return
   if (win.type && win.type !== 'normal') {
     nonNormalWindowIds.add(win.id)
-  } else if (win.type === 'normal') {
+  } else {
     nonNormalWindowIds.delete(win.id)
     if (win.focused) lastFocusedWindowId = win.id
+    if (!sessionRestoreSettled) scheduleSessionRestoreCheck(150)
   }
 })
 
@@ -79,6 +80,32 @@ chrome.windows?.onRemoved?.addListener(winId => {
   openSidePanelPorts.delete(winId)
   nonNormalWindowIds.delete(winId)
   if (lastFocusedWindowId === winId) lastFocusedWindowId = -1
+
+  // When the last normal window closes (e.g. macOS Cmd+W without quitting, or Windows background
+  // apps), stop pending session writes and allow the next reopened window to restore trees.
+  void chrome.windows
+    .getAll({ windowTypes: ['normal'] })
+    .then(remaining => {
+      if (remaining.length > 0) return
+      clearTimeout(persistSessionTimer)
+      clearSessionRestoreTimers()
+      sessionRestoreSettled = false
+      persistPendingAfterRestore = false
+      const keys = [
+        STORAGE_KEYS.sessionRestored,
+        STORAGE_KEYS.treeMeta,
+        STORAGE_KEYS.virtualGroups,
+      ]
+      if (chrome.storage.session.remove) {
+        return chrome.storage.session.remove(keys)
+      }
+      return chrome.storage.session.set({
+        [STORAGE_KEYS.sessionRestored]: false,
+        [STORAGE_KEYS.treeMeta]: {},
+        [STORAGE_KEYS.virtualGroups]: {},
+      })
+    })
+    .catch(() => {})
 })
 
 chrome.tabs.onActivated.addListener(info => {
@@ -204,12 +231,67 @@ function scheduleContextMenuRebuild(): void {
   }, 250)
 }
 
+let sessionRestoreSettled = false
+let persistPendingAfterRestore = false
+let restoreCheckTimer: ReturnType<typeof setTimeout> | undefined
+let restoreFinalizeTimer: ReturnType<typeof setTimeout> | undefined
+let restoreHardCapTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearSessionRestoreTimers(): void {
+  clearTimeout(restoreCheckTimer)
+  restoreCheckTimer = undefined
+  clearTimeout(restoreFinalizeTimer)
+  restoreFinalizeTimer = undefined
+  clearTimeout(restoreHardCapTimer)
+  restoreHardCapTimer = undefined
+}
+
+async function runSessionRestoreCheck(finalize = false): Promise<void> {
+  if (sessionRestoreSettled) return
+  const res = await restorePersistedSessionIfNeeded({ finalize })
+  if (res.settled) {
+    sessionRestoreSettled = true
+    clearSessionRestoreTimers()
+    if (persistPendingAfterRestore) {
+      persistPendingAfterRestore = false
+      schedulePersistSession()
+    }
+    return
+  }
+  clearTimeout(restoreFinalizeTimer)
+  restoreFinalizeTimer = setTimeout(() => {
+    void runSessionRestoreCheck(true)
+  }, 2500)
+  if (restoreHardCapTimer === undefined) {
+    restoreHardCapTimer = setTimeout(() => {
+      void runSessionRestoreCheck(true)
+    }, 12000)
+  }
+}
+
+function scheduleSessionRestoreCheck(delayMs = 150): void {
+  if (sessionRestoreSettled) return
+  clearTimeout(restoreCheckTimer)
+  if (delayMs <= 0) {
+    void runSessionRestoreCheck(false)
+    return
+  }
+  restoreCheckTimer = setTimeout(() => {
+    restoreCheckTimer = undefined
+    void runSessionRestoreCheck(false)
+  }, delayMs)
+}
+
 let persistSessionTimer: ReturnType<typeof setTimeout> | undefined
-function schedulePersistSession(): void {
+function schedulePersistSession(markPending = false): void {
+  if (!sessionRestoreSettled) {
+    if (markPending) persistPendingAfterRestore = true
+    return
+  }
   clearTimeout(persistSessionTimer)
   persistSessionTimer = setTimeout(() => {
     void persistCurrentSession()
-  }, 400)
+  }, 200)
 }
 
 let syncReconcileTimer: ReturnType<typeof setTimeout> | undefined
@@ -314,7 +396,7 @@ function bootstrap(): void {
   void initSidePanelBehavior()
   void syncAutoSnapshotAlarm()
   void rebuildContextMenus()
-  void restorePersistedSessionIfNeeded()
+  scheduleSessionRestoreCheck(0)
   // Pull-only on startup so VBerry never overwrites remote data before Vivaldi decrypts sync storage
   scheduleSyncReconcile(400, { pullOnly: true })
 }
@@ -328,8 +410,9 @@ chrome.runtime.onInstalled.addListener(details => {
   }
 })
 chrome.runtime.onStartup.addListener(bootstrap)
-// Hydrate cached settings & lastFocusedWindowId whenever the MV3 service worker wakes up
+// Hydrate cached settings, lastFocusedWindowId & pending session restore on SW wakeup
 void initSidePanelBehavior()
+scheduleSessionRestoreCheck(0)
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') {
@@ -366,8 +449,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     scheduleSyncReconcile(350)
   }
   if (area === 'session') {
-    if (changes[STORAGE_KEYS.treeMeta] || changes[STORAGE_KEYS.virtualGroups]) {
-      schedulePersistSession()
+    const treeChange = changes[STORAGE_KEYS.treeMeta]
+    const vgroupChange = changes[STORAGE_KEYS.virtualGroups]
+    if (treeChange || vgroupChange) {
+      const hasNonEmptyNew =
+        Boolean(treeChange?.newValue && Object.keys(treeChange.newValue).length > 0) ||
+        Boolean(vgroupChange?.newValue && Object.keys(vgroupChange.newValue).length > 0)
+      schedulePersistSession(hasNonEmptyNew)
     }
   }
 })
@@ -440,9 +528,11 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 // Track parent-child tree hierarchy & inherit group automatically via openerTabId
 chrome.tabs.onCreated.addListener(async tab => {
+  if (!sessionRestoreSettled) scheduleSessionRestoreCheck(150)
   if (tab.id === undefined || tab.pinned) return
   const rawUrl = tab.pendingUrl || tab.url || ''
   if (rawUrl.startsWith('chrome-extension://') && rawUrl.endsWith('/sidepanel.html')) return
+  if (sessionRestoreSettled) schedulePersistSession()
 
   let openerTabId = tab.openerTabId
   if (openerTabId === undefined) {
@@ -472,6 +562,9 @@ chrome.tabs.onCreated.addListener(async tab => {
       const parentId = opener.id
       await updateTreeMeta(meta => {
         meta[childId] = { ...meta[childId], parentId }
+        if (tab.active) {
+          return unfoldAncestors(childId, meta) ?? meta
+        }
         return meta
       })
     }
@@ -480,7 +573,9 @@ chrome.tabs.onCreated.addListener(async tab => {
   }
 })
 
-chrome.tabs.onRemoved.addListener(async tabId => {
+chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
+  // Never tear down treeMeta or overwrite lastSession while a window/browser is closing
+  if (removeInfo?.isWindowClosing) return
   await Promise.all([
     updateTreeMeta(meta =>
       meta[tabId] || Object.values(meta).some(e => e.parentId === tabId)
@@ -513,8 +608,28 @@ chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
   schedulePersistSession()
 })
 
-// Apply URL moveRules from SavedPanels (including imported Sidebery moveRules)
+// Apply URL moveRules from SavedPanels & clean tree/virtual-group links when a tab is pinned
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.pinned === true) {
+    await Promise.all([
+      updateTreeMeta(meta =>
+        meta[tabId] || Object.values(meta).some(e => e.parentId === tabId)
+          ? reparentOnRemove(tabId, meta)
+          : null
+      ),
+      updateVirtualGroupMap(vmap => {
+        if (!vmap[tabId]) return null
+        delete vmap[tabId]
+        return vmap
+      }),
+    ])
+    schedulePersistSession()
+  }
+
+  if (!sessionRestoreSettled && (changeInfo.url || changeInfo.status === 'complete')) {
+    scheduleSessionRestoreCheck(150)
+  }
+
   const url = changeInfo.url
   if (!url) return
   schedulePersistSession()

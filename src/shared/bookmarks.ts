@@ -183,6 +183,39 @@ export function countFolderItems(node: chrome.bookmarks.BookmarkTreeNode): numbe
   return count
 }
 
+export function collectFolderUrls(node: chrome.bookmarks.BookmarkTreeNode): string[] {
+  const urls: string[] = []
+  if (node.url) urls.push(node.url)
+  for (const child of node.children ?? []) urls.push(...collectFolderUrls(child))
+  return urls
+}
+
+export function flattenBookmarkLinks(
+  nodes: chrome.bookmarks.BookmarkTreeNode[]
+): chrome.bookmarks.BookmarkTreeNode[] {
+  const out: chrome.bookmarks.BookmarkTreeNode[] = []
+  for (const n of nodes) {
+    if (n.url) out.push(n)
+    if (n.children) out.push(...flattenBookmarkLinks(n.children))
+  }
+  return out
+}
+
+export async function confirmDeleteBookmark(node: chrome.bookmarks.BookmarkTreeNode): Promise<void> {
+  if (isRootBookmarkFolder(node)) return
+  if (!node.url) {
+    const count = countFolderItems(node)
+    const msg =
+      count > 0
+        ? `Delete folder "${node.title}" and its ${count} item${count === 1 ? '' : 's'}?`
+        : `Delete empty folder "${node.title}"?`
+    if (!confirm(msg)) return
+    await chrome.bookmarks.removeTree(node.id).catch(() => {})
+  } else {
+    await chrome.bookmarks.remove(node.id).catch(() => {})
+  }
+}
+
 export function normalizeBookmarkUrl(raw: string): string {
   const trimmed = raw.trim()
   if (!trimmed) return ''

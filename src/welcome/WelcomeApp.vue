@@ -435,7 +435,15 @@ onUnmounted(() => {
           <h2>Vivaldi themes &amp; CSS hacks</h2>
           <p class="hint">
             Pair VBerry with matching native Vivaldi themes and optional edge-to-edge UI mods from
-            the VBerry repository.
+            the
+            <a
+              class="extra-link"
+              href="https://github.com/justinallahyari/VBerry"
+              target="_blank"
+              rel="noreferrer"
+            >
+              VBerry GitHub repository
+            </a>.
           </p>
         </div>
         <button

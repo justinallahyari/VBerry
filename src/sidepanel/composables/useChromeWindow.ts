@@ -13,6 +13,7 @@ import {
   normalizeSettings,
   STORAGE_KEYS,
   toArray,
+  updateTreeMeta,
 } from '@/shared/storage'
 import { createNewTab, getTargetWindowId } from '@/shared/env'
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/shared/groups'
 import { restorePersistedSessionIfNeeded } from '@/shared/session-state'
 import { applyVisualTheme } from '@/shared/themes'
+import { unfoldAncestors } from '@/shared/tree'
 
 type TabPanelView =
   | { kind: 'ungrouped' }
@@ -57,6 +59,41 @@ export function resolvePopupInitialView(
   }
 }
 
+/**
+ * Pure active-tab selector used when Chrome/Vivaldi returns a window's tab list.
+ * Prefers an authoritative `tab.active === true`; when Vivaldi transiently omits `active`
+ * (e.g. unfocused window / sidepanel focused), preserves `currentActiveId` if still open
+ * before falling back to `highlighted` and `lastAccessed`.
+ */
+export function pickActiveTabIdFromList(
+  winTabs: chrome.tabs.Tab[],
+  currentActiveId: number | null,
+  excludeIds?: Set<number>
+): { id: number | null; authoritative: boolean } {
+  const candidates = winTabs.filter(
+    (t): t is chrome.tabs.Tab & { id: number } => t.id !== undefined && !excludeIds?.has(t.id)
+  )
+
+  const direct = candidates.find(t => t.active)
+  if (direct) return { id: direct.id, authoritative: true }
+
+  if (
+    currentActiveId !== null &&
+    !excludeIds?.has(currentActiveId) &&
+    candidates.some(t => t.id === currentActiveId)
+  ) {
+    return { id: currentActiveId, authoritative: false }
+  }
+
+  const highlighted = candidates.find(t => t.highlighted)
+  if (highlighted) return { id: highlighted.id, authoritative: false }
+
+  const remaining = candidates
+    .slice()
+    .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0) || a.index - b.index)
+  return { id: remaining[0]?.id ?? null, authoritative: false }
+}
+
 function applyThemeAndCss(s: Settings): void {
   const root = document.documentElement
   applyVisualTheme(s, root)
@@ -83,6 +120,7 @@ export function useChromeWindow(hooks: {
   mode?: 'sidepanel' | 'popup'
   onCommand?: (command: string) => void
   onTabActivatedReset?: (tabId: number) => void
+  onTabRemovedCleanup?: (tabId: number) => void
   onViewChanged?: () => void
 }) {
   const isPopup = hooks.mode === 'popup'
@@ -100,9 +138,13 @@ export function useChromeWindow(hooks: {
   const lastTabView = ref<TabPanelView>({ kind: 'ungrouped' })
   const activeTabId = ref<number | null>(null)
 
+  let boundToCurrentWindow = false
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
+  let pendingFollowActive = false
   let activeRetryTimers: ReturnType<typeof setTimeout>[] = []
   let refreshSeq = 0
+  let lastActiveRemovedAt = 0
+  const recentlyRemovedIds = new Map<number, ReturnType<typeof setTimeout>>()
   const isDocHidden = () =>
     typeof document !== 'undefined' && document.visibilityState === 'hidden'
   let visibleSince = isDocHidden() ? Infinity : Date.now()
@@ -113,11 +155,31 @@ export function useChromeWindow(hooks: {
     activeRetryTimers = []
   }
 
-  function scheduleRefresh() {
-    clearTimeout(refreshTimer)
+  function rememberRemovedIds(ids: number[]) {
+    for (const id of ids) {
+      const prev = recentlyRemovedIds.get(id)
+      if (prev) clearTimeout(prev)
+      recentlyRemovedIds.set(
+        id,
+        setTimeout(() => recentlyRemovedIds.delete(id), 1500)
+      )
+    }
+  }
+
+  function getRecentlyRemovedSet(): Set<number> | undefined {
+    return recentlyRemovedIds.size > 0 ? new Set(recentlyRemovedIds.keys()) : undefined
+  }
+
+  // Coalesced non-starving scheduler: batches bursts within 35ms without pushing out the deadline
+  function scheduleRefresh(followActive = false) {
+    if (followActive) pendingFollowActive = true
+    if (refreshTimer !== undefined) return
     refreshTimer = setTimeout(() => {
-      void refreshChromeState()
-    }, 40)
+      refreshTimer = undefined
+      const follow = pendingFollowActive
+      pendingFollowActive = false
+      void refreshChromeState(follow)
+    }, 35)
   }
 
   const savedPanelIdSet = computed(() => new Set(savedPanels.value.map(p => p.id)))
@@ -190,6 +252,81 @@ export function useChromeWindow(hooks: {
     return { kind: 'ungrouped' }
   }
 
+  /**
+   * Atomically update tree metadata in session storage while reflecting the change immediately
+   * in local reactive state (prevents stale overwrites against background service worker writes).
+   */
+  async function mutateTreeMeta(
+    updater: (meta: TabTreeMap) => TabTreeMap | null
+  ): Promise<TabTreeMap> {
+    const optimistic = updater({ ...treeMeta.value })
+    if (optimistic !== null) treeMeta.value = optimistic
+    const committed = await updateTreeMeta(updater)
+    treeMeta.value = committed
+    return committed
+  }
+
+  function ensureAncestorsUnfolded(tabId: number) {
+    if (unfoldAncestors(tabId, treeMeta.value) !== null) {
+      void mutateTreeMeta(meta => unfoldAncestors(tabId, meta))
+    }
+  }
+
+  function stampActiveFlag(list: chrome.tabs.Tab[], activeId: number | null): chrome.tabs.Tab[] {
+    return list.map(t => {
+      const shouldBeActive = activeId !== null && t.id === activeId
+      return t.active === shouldBeActive ? t : { ...t, active: shouldBeActive }
+    })
+  }
+
+  function applyActiveTab(
+    tabId: number,
+    opts: { followView: boolean; unfold: boolean; resetSelection?: boolean }
+  ): boolean {
+    clearActiveRetryTimers()
+    const timer = recentlyRemovedIds.get(tabId)
+    if (timer) {
+      clearTimeout(timer)
+      recentlyRemovedIds.delete(tabId)
+    }
+
+    activeTabId.value = tabId
+    if (opts.resetSelection) hooks.onTabActivatedReset?.(tabId)
+    if (opts.unfold) ensureAncestorsUnfolded(tabId)
+
+    const known = tabs.value.find(t => t.id === tabId)
+    if (known) {
+      tabs.value = stampActiveFlag(tabs.value, tabId)
+      if (!known.pinned) {
+        const nextView = viewForTab(known)
+        lastTabView.value = nextView
+        if (opts.followView && !isPopup && !isUtilityView(activeView.value)) {
+          activeView.value = nextView
+        }
+      }
+      return true
+    }
+    return false
+  }
+
+  function markTabActive(tabId: number) {
+    applyActiveTab(tabId, { followView: false, unfold: true })
+  }
+
+  async function resolveInitialWindowId(): Promise<number> {
+    try {
+      const cur = await chrome.windows.getCurrent()
+      if (cur.id !== undefined && cur.type === 'normal') {
+        boundToCurrentWindow = true
+        return cur.id
+      }
+    } catch {
+      // Fallback for Vivaldi Web Panel contexts
+    }
+    boundToCurrentWindow = false
+    return getTargetWindowId()
+  }
+
   async function resolveWindowActiveTabId(
     winTabs: chrome.tabs.Tab[],
     excludeIds?: Set<number>
@@ -228,20 +365,12 @@ export function useChromeWindow(hooks: {
       // Fallback below
     }
 
-    const highlighted = winTabs.find(
-      t => t.highlighted && t.id !== undefined && !excludeIds?.has(t.id)
-    )
-    if (highlighted?.id !== undefined) return { id: highlighted.id, authoritative: false }
-
-    const remaining = winTabs
-      .filter(t => t.id !== undefined && !excludeIds?.has(t.id))
-      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))
-    return { id: remaining[0]?.id ?? null, authoritative: false }
+    return pickActiveTabIdFromList(winTabs, activeTabId.value, excludeIds)
   }
 
-  async function refreshChromeState(followActive = false, excludeRemovedIds?: Set<number>) {
+  async function refreshChromeState(followActive = false) {
     const seq = ++refreshSeq
-    if (windowId.value < 0) windowId.value = await getTargetWindowId()
+    if (windowId.value < 0) windowId.value = await resolveInitialWindowId()
     if (windowId.value < 0) return
 
     const [winTabs, winGroups] = await Promise.all([
@@ -250,7 +379,8 @@ export function useChromeWindow(hooks: {
     ])
     if (seq !== refreshSeq) return
 
-    const resolved = await resolveWindowActiveTabId(winTabs, excludeRemovedIds)
+    const excludeIds = getRecentlyRemovedSet()
+    const resolved = await resolveWindowActiveTabId(winTabs, excludeIds)
     if (seq !== refreshSeq) return
 
     if (resolved.authoritative && resolved.id !== null) {
@@ -259,15 +389,14 @@ export function useChromeWindow(hooks: {
     } else if (
       activeTabId.value === null ||
       !winTabs.some(t => t.id === activeTabId.value) ||
-      excludeRemovedIds?.has(activeTabId.value)
+      excludeIds?.has(activeTabId.value)
     ) {
       activeTabId.value = resolved.id
     }
 
     const effectiveActiveId = resolved.authoritative ? resolved.id : activeTabId.value
-    tabs.value = winTabs
-      .sort((a, b) => a.index - b.index)
-      .map(t => (effectiveActiveId !== null ? { ...t, active: t.id === effectiveActiveId } : t))
+    const sortedTabs = winTabs.slice().sort((a, b) => a.index - b.index)
+    tabs.value = stampActiveFlag(sortedTabs, effectiveActiveId)
     groups.value = winGroups
 
     const curView = activeView.value
@@ -277,12 +406,12 @@ export function useChromeWindow(hooks: {
       activeView.value = { kind: 'ungrouped' }
     }
 
-    if (followActive) {
-      const activeTab = tabs.value.find(t => t.active)
+    if (followActive && effectiveActiveId !== null) {
+      const activeTab = tabs.value.find(t => t.id === effectiveActiveId)
       if (activeTab && !activeTab.pinned) {
         const nextView = viewForTab(activeTab, winGroups)
         lastTabView.value = nextView
-        if (!isPopup) {
+        if (!isPopup && !isUtilityView(activeView.value)) {
           activeView.value = nextView
         }
       }
@@ -290,13 +419,13 @@ export function useChromeWindow(hooks: {
   }
 
   function scheduleActiveSyncAfterRemove(removedIds: number[]) {
-    const removedSet = new Set(removedIds)
+    rememberRemovedIds(removedIds)
     clearActiveRetryTimers()
-    void refreshChromeState(false, removedSet)
+    void refreshChromeState(false)
     for (const delay of [60, 200, 450]) {
       activeRetryTimers.push(
         setTimeout(() => {
-          void refreshChromeState(false, removedSet)
+          void refreshChromeState(false)
         }, delay)
       )
     }
@@ -314,72 +443,12 @@ export function useChromeWindow(hooks: {
     }
   }
 
-  async function openNewTabInActiveView(url?: string, background = false) {
-    if (windowId.value < 0) windowId.value = await getTargetWindowId()
-    if (windowId.value < 0) return
-
-    const view = activeView.value
-    let target: TabPanelView = isUtilityView(view) ? lastTabView.value : (view as TabPanelView)
-    if (target.kind === 'group') {
-      const gid = target.groupId
-      if (!groups.value.some(g => g.id === gid)) target = { kind: 'ungrouped' }
-    } else if (target.kind === 'saved') {
-      const sid = target.savedId
-      if (!savedPanels.value.some(p => p.id === sid)) target = { kind: 'ungrouped' }
-    }
-
-    const deferActivateInPopup = !background && isPopup
-
-    if (target.kind === 'group') {
-      const tab = await createNewTab({
-        windowId: windowId.value,
-        url,
-        active: !background && !deferActivateInPopup,
-      })
-      if (tab.id !== undefined) {
-        await chrome.tabs.group({ tabIds: tab.id, groupId: target.groupId }).catch(() => {})
-        if (deferActivateInPopup) {
-          await chrome.tabs.update(tab.id, { active: true }).catch(() => {})
-        }
-      }
-      if (!background) await selectView({ kind: 'group', groupId: target.groupId })
-      return
-    }
-
-    if (target.kind === 'saved') {
-      const panel = savedPanels.value.find(p => p.id === target.savedId)
-      if (panel) {
-        const res = await materializeSavedPanel(
-          windowId.value,
-          panel,
-          url,
-          !background && !deferActivateInPopup
-        )
-        if (res.groupId !== null) {
-          if (!background) await selectView({ kind: 'group', groupId: res.groupId })
-        } else {
-          virtualGroupMap.value = await loadVirtualGroupMap()
-          if (!background) await selectView({ kind: 'saved', savedId: res.savedPanelId })
-        }
-        if (deferActivateInPopup && res.tab?.id !== undefined) {
-          await chrome.tabs.update(res.tab.id, { active: true }).catch(() => {})
-        }
-        return
-      }
-    }
-
-    const created = await createNewTab({ windowId: windowId.value, url, active: !background })
-    if (!background) {
-      await selectView(viewForTab(created))
-    }
-  }
-
-  async function openUrlInSpecificTarget(
-    url: string,
+  async function openTabInTarget(
     target: number | SavedPanel,
+    url?: string,
     background = false
-  ) {
-    if (windowId.value < 0) windowId.value = await getTargetWindowId()
+  ): Promise<void> {
+    if (windowId.value < 0) windowId.value = await resolveInitialWindowId()
     if (windowId.value < 0) return
 
     const deferActivateInPopup = !background && isPopup && target !== UNGROUPED_ID
@@ -397,7 +466,7 @@ export function useChromeWindow(hooks: {
         }
         if (!background) await selectView({ kind: 'group', groupId: target })
       } else if (!background) {
-        await selectView({ kind: 'ungrouped' })
+        await selectView(viewForTab(tab))
       }
       return
     }
@@ -417,6 +486,31 @@ export function useChromeWindow(hooks: {
     if (deferActivateInPopup && res.tab?.id !== undefined) {
       await chrome.tabs.update(res.tab.id, { active: true }).catch(() => {})
     }
+  }
+
+  async function openNewTabInActiveView(url?: string, background = false) {
+    const view = activeView.value
+    const tabView: TabPanelView = isUtilityView(view) ? lastTabView.value : (view as TabPanelView)
+    if (tabView.kind === 'group' && groups.value.some(g => g.id === tabView.groupId)) {
+      await openTabInTarget(tabView.groupId, url, background)
+      return
+    }
+    if (tabView.kind === 'saved') {
+      const panel = savedPanels.value.find(p => p.id === tabView.savedId)
+      if (panel) {
+        await openTabInTarget(panel, url, background)
+        return
+      }
+    }
+    await openTabInTarget(UNGROUPED_ID, url, background)
+  }
+
+  async function openUrlInSpecificTarget(
+    url: string,
+    target: number | SavedPanel,
+    background = false
+  ) {
+    await openTabInTarget(target, url, background)
   }
 
   function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
@@ -452,31 +546,141 @@ export function useChromeWindow(hooks: {
     }
   }
 
+  function onTabCreated(tab: chrome.tabs.Tab) {
+    if (windowId.value >= 0 && tab.windowId !== windowId.value) return
+    if (tab.id !== undefined) {
+      const timer = recentlyRemovedIds.get(tab.id)
+      if (timer) {
+        clearTimeout(timer)
+        recentlyRemovedIds.delete(tab.id)
+      }
+      if (!tabs.value.some(t => t.id === tab.id)) {
+        const next = [...tabs.value, tab].sort((a, b) => a.index - b.index)
+        if (tab.active) {
+          activeTabId.value = tab.id
+          tabs.value = stampActiveFlag(next, tab.id)
+        } else {
+          tabs.value = stampActiveFlag(next, activeTabId.value)
+        }
+      }
+    }
+    scheduleRefresh(Boolean(tab.active))
+  }
+
+  function onTabUpdated(
+    tabId: number,
+    changeInfo: Partial<chrome.tabs.Tab>,
+    tab: chrome.tabs.Tab
+  ) {
+    if (windowId.value >= 0 && tab.windowId !== windowId.value) return
+    if (tab.active && activeTabId.value !== tabId && !recentlyRemovedIds.has(tabId)) {
+      applyActiveTab(tabId, { followView: false, unfold: false })
+    }
+    const idx = tabs.value.findIndex(t => t.id === tabId)
+    if (idx !== -1) {
+      const patched = tabs.value.slice()
+      patched[idx] = { ...tab, active: tabId === activeTabId.value }
+      tabs.value = patched
+    }
+    if (
+      idx === -1 ||
+      changeInfo.groupId !== undefined ||
+      changeInfo.pinned !== undefined
+    ) {
+      scheduleRefresh(tabId === activeTabId.value && changeInfo.groupId !== undefined)
+    }
+  }
+
   function onTabRemoved(tabId: number, info: { windowId: number; isWindowClosing: boolean }) {
     if (info.isWindowClosing) return
     if (info.windowId !== windowId.value && !tabs.value.some(t => t.id === tabId)) return
-    scheduleActiveSyncAfterRemove([tabId])
+    hooks.onTabRemovedCleanup?.(tabId)
+    const wasActive = activeTabId.value === tabId
+    tabs.value = tabs.value.filter(t => t.id !== tabId)
+    if (wasActive) {
+      lastActiveRemovedAt = Date.now()
+      const fallback = pickActiveTabIdFromList(tabs.value, null, getRecentlyRemovedSet())
+      if (fallback.id !== null) {
+        activeTabId.value = fallback.id
+        tabs.value = stampActiveFlag(tabs.value, fallback.id)
+      }
+      scheduleActiveSyncAfterRemove([tabId])
+    } else {
+      rememberRemovedIds([tabId])
+      scheduleRefresh()
+    }
+  }
+
+  function onTabReplaced(addedTabId: number, removedTabId: number) {
+    if (activeTabId.value === removedTabId) {
+      activeTabId.value = addedTabId
+    }
+    const idx = tabs.value.findIndex(t => t.id === removedTabId)
+    if (idx !== -1) {
+      const patched = tabs.value.slice()
+      patched[idx] = {
+        ...patched[idx],
+        id: addedTabId,
+        active: addedTabId === activeTabId.value,
+      }
+      tabs.value = patched
+    }
+    scheduleRefresh()
+  }
+
+  function onTabMoved(_tabId: number, info: { windowId: number }) {
+    if (windowId.value >= 0 && info.windowId !== windowId.value) return
+    scheduleRefresh()
+  }
+
+  function onTabAttached(_tabId: number, info: { newWindowId: number }) {
+    if (windowId.value >= 0 && info.newWindowId !== windowId.value) return
+    scheduleRefresh()
+  }
+
+  function onTabDetached(tabId: number, info: { oldWindowId: number }) {
+    if (windowId.value >= 0 && info.oldWindowId !== windowId.value) return
+    hooks.onTabRemovedCleanup?.(tabId)
+    tabs.value = tabs.value.filter(t => t.id !== tabId)
+    scheduleRefresh()
   }
 
   function onTabHighlighted(info: { tabIds: number[]; windowId: number }) {
     if (info.windowId !== windowId.value) return
+    if (info.tabIds.length === 1) {
+      const candidateId = info.tabIds[0]
+      const currentMissing =
+        activeTabId.value === null ||
+        recentlyRemovedIds.has(activeTabId.value) ||
+        !tabs.value.some(t => t.id === activeTabId.value)
+      if (currentMissing && candidateId !== undefined) {
+        applyActiveTab(candidateId, { followView: false, unfold: false })
+      }
+    }
     scheduleRefresh()
   }
 
   function onTabActivated(info: { tabId: number; windowId: number }) {
-    if (info.windowId !== windowId.value && !tabs.value.some(t => t.id === info.tabId)) return
+    if (
+      windowId.value >= 0 &&
+      info.windowId !== windowId.value &&
+      !tabs.value.some(t => t.id === info.tabId)
+    ) {
+      return
+    }
     refreshSeq++
-    activeTabId.value = info.tabId
-    hooks.onTabActivatedReset?.(info.tabId)
-    if (tabs.value.some(t => t.id === info.tabId)) {
-      tabs.value = tabs.value.map(t => ({ ...t, active: t.id === info.tabId }))
-    }
+    const activatedByClose = Date.now() - lastActiveRemovedAt < 800
+    const known = applyActiveTab(info.tabId, {
+      followView: true,
+      unfold: true,
+      resetSelection: !activatedByClose,
+    })
+    scheduleRefresh(!known)
+  }
+
+  function onGroupChanged(group?: chrome.tabGroups.TabGroup) {
+    if (group && windowId.value >= 0 && group.windowId !== windowId.value) return
     scheduleRefresh()
-    if (isUtilityView(activeView.value)) return
-    const tab = tabs.value.find(t => t.id === info.tabId)
-    if (tab && !tab.pinned) {
-      activeView.value = viewForTab(tab)
-    }
   }
 
   function onRuntimeMessage(msg: RuntimeMessage) {
@@ -536,8 +740,24 @@ export function useChromeWindow(hooks: {
     if (!isDocHidden()) scheduleRefresh()
   }
 
-  function onWindowFocusChanged() {
-    scheduleRefresh()
+  function onWindowFocusChanged(focusedWinId: number) {
+    if (!boundToCurrentWindow && focusedWinId >= 0 && focusedWinId !== windowId.value) {
+      void chrome.windows
+        .get(focusedWinId)
+        .then(win => {
+          if (win.type === 'normal' && win.id !== undefined && win.id !== windowId.value) {
+            disconnectPanelPort()
+            windowId.value = win.id
+            syncPanelPort()
+            void refreshChromeState(true)
+          }
+        })
+        .catch(() => {})
+      return
+    }
+    if (focusedWinId === windowId.value || focusedWinId < 0) {
+      scheduleRefresh()
+    }
   }
 
   function onWindowFocus() {
@@ -546,6 +766,7 @@ export function useChromeWindow(hooks: {
   }
 
   onMounted(async () => {
+    chrome.storage.onChanged.addListener(onStorageChanged)
     await restorePersistedSessionIfNeeded()
     const state = await loadInitialSidepanelState()
     settings.value = state.settings
@@ -564,23 +785,22 @@ export function useChromeWindow(hooks: {
       syncPanelPort()
     }
 
-    chrome.tabs.onCreated.addListener(scheduleRefresh)
-    chrome.tabs.onUpdated.addListener(scheduleRefresh)
+    chrome.tabs.onCreated.addListener(onTabCreated)
+    chrome.tabs.onUpdated.addListener(onTabUpdated)
     chrome.tabs.onRemoved.addListener(onTabRemoved)
-    chrome.tabs.onReplaced.addListener(scheduleRefresh)
-    chrome.tabs.onMoved.addListener(scheduleRefresh)
-    chrome.tabs.onAttached.addListener(scheduleRefresh)
-    chrome.tabs.onDetached.addListener(scheduleRefresh)
+    chrome.tabs.onReplaced.addListener(onTabReplaced)
+    chrome.tabs.onMoved.addListener(onTabMoved)
+    chrome.tabs.onAttached.addListener(onTabAttached)
+    chrome.tabs.onDetached.addListener(onTabDetached)
     chrome.tabs.onActivated.addListener(onTabActivated)
     chrome.tabs.onHighlighted?.addListener(onTabHighlighted)
     chrome.windows?.onFocusChanged?.addListener(onWindowFocusChanged)
 
-    chrome.tabGroups?.onCreated?.addListener(scheduleRefresh)
-    chrome.tabGroups?.onUpdated?.addListener(scheduleRefresh)
-    chrome.tabGroups?.onRemoved?.addListener(scheduleRefresh)
-    chrome.tabGroups?.onMoved?.addListener(scheduleRefresh)
+    chrome.tabGroups?.onCreated?.addListener(onGroupChanged)
+    chrome.tabGroups?.onUpdated?.addListener(onGroupChanged)
+    chrome.tabGroups?.onRemoved?.addListener(onGroupChanged)
+    chrome.tabGroups?.onMoved?.addListener(onGroupChanged)
 
-    chrome.storage.onChanged.addListener(onStorageChanged)
     chrome.runtime.onMessage.addListener(onRuntimeMessage)
     window.addEventListener('focus', onWindowFocus)
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -590,21 +810,24 @@ export function useChromeWindow(hooks: {
     disconnectPanelPort()
     clearTimeout(refreshTimer)
     clearActiveRetryTimers()
-    chrome.tabs.onCreated.removeListener(scheduleRefresh)
-    chrome.tabs.onUpdated.removeListener(scheduleRefresh)
+    for (const t of recentlyRemovedIds.values()) clearTimeout(t)
+    recentlyRemovedIds.clear()
+
+    chrome.tabs.onCreated.removeListener(onTabCreated)
+    chrome.tabs.onUpdated.removeListener(onTabUpdated)
     chrome.tabs.onRemoved.removeListener(onTabRemoved)
-    chrome.tabs.onReplaced.removeListener(scheduleRefresh)
-    chrome.tabs.onMoved.removeListener(scheduleRefresh)
-    chrome.tabs.onAttached.removeListener(scheduleRefresh)
-    chrome.tabs.onDetached.removeListener(scheduleRefresh)
+    chrome.tabs.onReplaced.removeListener(onTabReplaced)
+    chrome.tabs.onMoved.removeListener(onTabMoved)
+    chrome.tabs.onAttached.removeListener(onTabAttached)
+    chrome.tabs.onDetached.removeListener(onTabDetached)
     chrome.tabs.onActivated.removeListener(onTabActivated)
     chrome.tabs.onHighlighted?.removeListener(onTabHighlighted)
     chrome.windows?.onFocusChanged?.removeListener(onWindowFocusChanged)
 
-    chrome.tabGroups?.onCreated?.removeListener(scheduleRefresh)
-    chrome.tabGroups?.onUpdated?.removeListener(scheduleRefresh)
-    chrome.tabGroups?.onRemoved?.removeListener(scheduleRefresh)
-    chrome.tabGroups?.onMoved?.removeListener(scheduleRefresh)
+    chrome.tabGroups?.onCreated?.removeListener(onGroupChanged)
+    chrome.tabGroups?.onUpdated?.removeListener(onGroupChanged)
+    chrome.tabGroups?.onRemoved?.removeListener(onGroupChanged)
+    chrome.tabGroups?.onMoved?.removeListener(onGroupChanged)
 
     chrome.storage.onChanged.removeListener(onStorageChanged)
     chrome.runtime.onMessage.removeListener(onRuntimeMessage)
@@ -621,6 +844,7 @@ export function useChromeWindow(hooks: {
     virtualGroupMap,
     settings,
     activeView,
+    activeTabId,
     pinnedTabs,
     ungroupedTabs,
     tabsByGroupId,
@@ -629,6 +853,8 @@ export function useChromeWindow(hooks: {
     activeGroupTitle,
     refreshChromeState,
     scheduleActiveSyncAfterRemove,
+    markTabActive,
+    mutateTreeMeta,
     selectView,
     openNewTabInActiveView,
     openUrlInSpecificTarget,

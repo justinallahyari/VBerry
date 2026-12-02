@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getChromeFaviconUrl } from '@/shared/storage'
+import { shortHost } from '@/shared/format'
 import { rankSearchItems } from '@/shared/search'
 import {
   collectBookmarkFolders,
   computeBookmarkDropDestination,
-  countFolderItems,
+  confirmDeleteBookmark,
   findBookmarkNode,
   getBookmarkAncestorIds,
   isRootBookmarkFolder,
@@ -100,16 +101,6 @@ const allExpanded = computed(
   () => allFolderIds.value.length > 0 && allFolderIds.value.every(id => expanded.value.has(id))
 )
 
-function shortHost(rawUrl?: string): string {
-  if (!rawUrl) return ''
-  try {
-    const u = new URL(rawUrl)
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname.replace(/^www\./, '') : ''
-  } catch {
-    return ''
-  }
-}
-
 function getDefaultFolderId(): string {
   const folders = collectBookmarkFolders(tree.value)
   return folders[0]?.id ?? '1'
@@ -158,19 +149,8 @@ async function revealBookmark(id: string) {
   }, 1500)
 }
 
-async function deleteBookmark(node: chrome.bookmarks.BookmarkTreeNode) {
-  if (isRootBookmarkFolder(node)) return
-  if (!node.url) {
-    const count = countFolderItems(node)
-    const msg =
-      count > 0
-        ? `Delete folder "${node.title}" and its ${count} item${count === 1 ? '' : 's'}?`
-        : `Delete empty folder "${node.title}"?`
-    if (!confirm(msg)) return
-    await chrome.bookmarks.removeTree(node.id).catch(() => {})
-  } else {
-    await chrome.bookmarks.remove(node.id).catch(() => {})
-  }
+function deleteBookmark(node: chrome.bookmarks.BookmarkTreeNode) {
+  void confirmDeleteBookmark(node)
 }
 
 function clearDragState() {

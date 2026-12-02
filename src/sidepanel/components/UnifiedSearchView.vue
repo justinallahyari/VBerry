@@ -2,13 +2,19 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ChromeGroupColor, SavedPanel, Settings } from '@/shared/types'
 import { getChromeFaviconUrl, loadRecentBookmarkUrls, STORAGE_KEYS } from '@/shared/storage'
+import { formatClockTime, getTabFaviconUrl, shortHost } from '@/shared/format'
 import { historyStartTime, rankSearchItems } from '@/shared/search'
-import { searchNonTrashBookmarks, stripTrashFolders } from '@/shared/bookmarks'
+import {
+  flattenBookmarkLinks,
+  searchNonTrashBookmarks,
+  stripTrashFolders,
+} from '@/shared/bookmarks'
 import { UNGROUPED_ID } from '@/shared/groups'
 
 const props = defineProps<{
   query: string
   activeIndex?: number
+  activeTabId?: number | null
   tabs: chrome.tabs.Tab[]
   groups: chrome.tabGroups.TabGroup[]
   savedPanels: SavedPanel[]
@@ -35,6 +41,9 @@ const savedById = computed(() => new Map(props.savedPanels.map(p => [p.id, p])))
 
 const isSearching = computed(() => props.query.trim().length > 0)
 
+const isTabActive = (tab: chrome.tabs.Tab): boolean =>
+  props.activeTabId !== undefined ? tab.id === props.activeTabId : Boolean(tab.active)
+
 const tabResults = computed<chrome.tabs.Tab[]>(() => {
   const q = props.query.trim()
   const pool = props.tabs.filter(t => t.id !== undefined)
@@ -43,28 +52,18 @@ const tabResults = computed<chrome.tabs.Tab[]>(() => {
     return rankSearchItems(pool, q, t => ({
       title: t.title,
       url: t.url || t.pendingUrl,
-      tieBreaker: (t.active ? 1e12 : 0) + (t.lastAccessed ?? 0),
+      tieBreaker: (isTabActive(t) ? 1e12 : 0) + (t.lastAccessed ?? 0),
     })).slice(0, 25)
   }
   if (!props.settings.unifiedEmptyShowTabs) return []
   return [...pool]
     .sort(
       (a, b) =>
-        (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)
+        (isTabActive(b) ? 1 : 0) - (isTabActive(a) ? 1 : 0) ||
+        (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)
     )
     .slice(0, 15)
 })
-
-function flattenBookmarkLinks(
-  nodes: chrome.bookmarks.BookmarkTreeNode[]
-): chrome.bookmarks.BookmarkTreeNode[] {
-  const out: chrome.bookmarks.BookmarkTreeNode[] = []
-  for (const n of nodes) {
-    if (n.url) out.push(n)
-    if (n.children) out.push(...flattenBookmarkLinks(n.children))
-  }
-  return out
-}
 
 async function loadRecentBookmarks(): Promise<chrome.bookmarks.BookmarkTreeNode[]> {
   const [tree, mruUrls, hist] = await Promise.all([
@@ -180,19 +179,6 @@ function tabGroupBadge(tab: chrome.tabs.Tab): { title: string; color?: ChromeGro
   return null
 }
 
-function shortHost(rawUrl?: string): string {
-  if (!rawUrl) return ''
-  try {
-    const u = new URL(rawUrl)
-    if (u.protocol === 'http:' || u.protocol === 'https:') {
-      return u.hostname.replace(/^www\./, '')
-    }
-    return ''
-  } catch {
-    return ''
-  }
-}
-
 function getResultCount(): number {
   return flatRows.value.length
 }
@@ -262,11 +248,6 @@ onUnmounted(() => {
   chrome.bookmarks.onChanged.removeListener(onBookmarkChanged)
   chrome.storage.onChanged.removeListener(onStorageChanged)
 })
-
-function formatTime(ms?: number): string {
-  if (!ms) return ''
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 </script>
 
 <template>
@@ -282,7 +263,7 @@ function formatTime(ms?: number): string {
         :data-row-idx="i"
         class="row"
         :class="{
-          active: tab.active,
+          active: isTabActive(tab),
           discarded: tab.discarded,
           'search-focus': activeIndex === i,
         }"
@@ -291,9 +272,9 @@ function formatTime(ms?: number): string {
         @contextmenu.prevent="emit('tabContextMenu', tab, $event)"
       >
         <img
-          v-if="getChromeFaviconUrl(tab.url || tab.pendingUrl, 32) || tab.favIconUrl"
+          v-if="getTabFaviconUrl(tab)"
           class="fav"
-          :src="getChromeFaviconUrl(tab.url || tab.pendingUrl, 32) || tab.favIconUrl"
+          :src="getTabFaviconUrl(tab)"
           alt=""
         />
         <svg v-else class="fav-fallback" viewBox="0 0 16 16" aria-hidden="true">
@@ -368,7 +349,7 @@ function formatTime(ms?: number): string {
         <img class="fav" :src="getChromeFaviconUrl(item.url, 32)" alt="" />
         <span class="title">{{ item.title || item.url }}</span>
         <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
-        <span class="time">{{ formatTime(item.lastVisitTime) }}</span>
+        <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
       </div>
     </template>
 

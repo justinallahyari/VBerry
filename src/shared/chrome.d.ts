@@ -18,6 +18,7 @@ declare namespace chrome {
       }
     }
     const lastError: { message?: string } | undefined
+    function getManifest(): { version: string }
     function getURL(path: string): string
     function openOptionsPage(): Promise<void>
     function connect(connectInfo?: { name?: string }): Port

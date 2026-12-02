@@ -157,6 +157,12 @@ interface TabTreeEntry {
 
 export type TabTreeMap = Record<number, TabTreeEntry>
 
+export interface TreeGuide {
+  depth: number
+  isLeafElbow: boolean
+  continues: boolean
+}
+
 export interface TreeTabNode {
   tab: chrome.tabs.Tab
   id: number
@@ -166,6 +172,9 @@ export interface TreeTabNode {
   childCount: number
   folded: boolean
   hidden: boolean
+  isActive: boolean
+  hasActiveDescendant: boolean
+  guides: TreeGuide[]
 }
 
 export interface SnapshotTab {

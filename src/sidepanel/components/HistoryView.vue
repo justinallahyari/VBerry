@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { getChromeFaviconUrl } from '@/shared/storage'
+import { formatClockTime, shortHost } from '@/shared/format'
 import { historyStartTime, rankSearchItems } from '@/shared/search'
 
 const props = defineProps<{
@@ -70,21 +71,6 @@ async function restoreSession(sessionId?: string) {
   await load()
 }
 
-function shortHost(rawUrl?: string): string {
-  if (!rawUrl) return ''
-  try {
-    const u = new URL(rawUrl)
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname.replace(/^www\./, '') : ''
-  } catch {
-    return ''
-  }
-}
-
-function formatTime(ms?: number): string {
-  if (!ms) return ''
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-
 watch(() => [props.query, props.historyDays], load)
 onMounted(load)
 </script>
@@ -150,7 +136,7 @@ onMounted(load)
       <img class="fav" :src="getChromeFaviconUrl(item.url, 32)" alt="" />
       <span class="title">{{ item.title || item.url }}</span>
       <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
-      <span class="time">{{ formatTime(item.lastVisitTime) }}</span>
+      <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
     </div>
   </div>
 </template>

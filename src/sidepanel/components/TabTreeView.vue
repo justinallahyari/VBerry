@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { TreeTabNode } from '@/shared/types'
-import { getChromeFaviconUrl } from '@/shared/storage'
+import { getTabFaviconUrl } from '@/shared/format'
+import {
+  endTabDrag,
+  isVBerryTabDrag,
+  onTabDragEnd,
+  readTabDragData,
+  startTabDrag,
+} from '../composables/tabDrag'
 
 const props = defineProps<{
   nodes: TreeTabNode[]
+  activeTabId: number | null
   selectedIds: Set<number>
   highlightedId?: number | null
   groupTitle: string
@@ -12,49 +20,9 @@ const props = defineProps<{
   isFiltering?: boolean
 }>()
 
-const visibleNodes = computed(() => props.nodes.filter(n => !n.hidden))
-
-/**
- * For each visible node and depth `d` (1..node.level), determine whether another node
- * continues the branch at depth `d` below this row (`continues: true` -> ├─ / │, `false` -> └─ / blank).
- */
-const guideMap = computed(() => {
-  const list = visibleNodes.value
-  const map = new Map<number, Array<{ depth: number; isLeafElbow: boolean; continues: boolean }>>()
-  for (let i = 0; i < list.length; i++) {
-    const cur = list[i]
-    if (cur.level <= 0) continue
-    const guides: Array<{ depth: number; isLeafElbow: boolean; continues: boolean }> = []
-    for (let d = 1; d <= cur.level; d++) {
-      let continues = false
-      for (let j = i + 1; j < list.length; j++) {
-        if (list[j].level < d) break
-        if (list[j].level === d) {
-          continues = true
-          break
-        }
-      }
-      guides.push({ depth: d, isLeafElbow: d === cur.level, continues })
-    }
-    map.set(cur.id, guides)
-  }
-  return map
-})
-
-const containerRef = ref<HTMLElement | null>(null)
-
-watch(
-  () => props.highlightedId,
-  async id => {
-    if (id === null || id === undefined) return
-    await nextTick()
-    const el = containerRef.value?.querySelector(`[data-tab-id="${id}"]`) as HTMLElement | null
-    el?.scrollIntoView({ block: 'nearest' })
-  }
-)
-
 const emit = defineEmits<{
   activate: [tabId: number, e: MouseEvent]
+  tabClick: [tabId: number, e: MouseEvent]
   close: [tabId: number]
   toggleFold: [tabId: number]
   toggleMute: [tab: chrome.tabs.Tab]
@@ -62,48 +30,186 @@ const emit = defineEmits<{
   clearSearch: []
   contextMenu: [tab: chrome.tabs.Tab, e: MouseEvent]
   panelContextMenu: [e: MouseEvent]
-  dropTab: [draggedId: number, targetId: number, position: 'before' | 'into' | 'after']
+  dropTab: [
+    draggedId: number,
+    targetId: number | null,
+    position: 'before' | 'into' | 'after',
+    draggedIds?: number[],
+  ]
 }>()
 
+const containerRef = ref<HTMLElement | null>(null)
+const visibleNodes = computed(() => props.nodes.filter(n => !n.hidden))
+
+const draggingId = ref<number | null>(null)
+const isDraggingUi = ref(false)
 const dragOverId = ref<number | null>(null)
 const dragPosition = ref<'before' | 'into' | 'after' | null>(null)
+const dragOverEnd = ref(false)
+let dragUiTimer: ReturnType<typeof setTimeout> | null = null
 
-function onDragStart(e: DragEvent, tabId: number) {
-  e.dataTransfer?.setData('text/vberry-tab-id', String(tabId))
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+const draggedSubtreeSet = computed<Set<number>>(() => {
+  const id = draggingId.value
+  if (id === null) return new Set()
+  const set = new Set<number>(props.selectedIds.has(id) ? props.selectedIds : [id])
+  // props.nodes is guaranteed DFS pre-order, so one pass captures every descendant
+  for (const node of props.nodes) {
+    if (node.parentId !== undefined && set.has(node.parentId)) {
+      set.add(node.id)
+    }
+  }
+  return set
+})
+
+function scrollTabIntoView(tabId: number | null | undefined) {
+  if (tabId === null || tabId === undefined) return
+  void nextTick(() => {
+    const el = containerRef.value?.querySelector(`[data-tab-id="${tabId}"]`) as HTMLElement | null
+    el?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+watch(() => props.highlightedId, scrollTabIntoView)
+watch(
+  () => props.activeTabId,
+  id => {
+    if (!props.isFiltering) scrollTabIntoView(id)
+  }
+)
+
+function clearDragState() {
+  if (dragUiTimer !== null) {
+    clearTimeout(dragUiTimer)
+    dragUiTimer = null
+  }
+  draggingId.value = null
+  isDraggingUi.value = false
+  dragOverId.value = null
+  dragPosition.value = null
+  dragOverEnd.value = false
+}
+
+function onDragEnd() {
+  clearDragState()
+  endTabDrag()
+}
+
+const stopDragEndSync = onTabDragEnd(clearDragState)
+
+onUnmounted(() => {
+  stopDragEndSync()
+  if (dragUiTimer !== null) clearTimeout(dragUiTimer)
+})
+
+function isTabDrag(e: DragEvent): boolean {
+  return isVBerryTabDrag(e, draggingId.value)
+}
+
+function onDragStart(e: DragEvent, node: TreeTabNode) {
+  if (props.isFiltering) {
+    e.preventDefault()
+    return
+  }
+  const tabId = node.id
+  draggingId.value = tabId
+  const draggedIds =
+    props.selectedIds.size > 1 && props.selectedIds.has(tabId) ? [...props.selectedIds] : [tabId]
+  startTabDrag(
+    e,
+    { tabId, tabIds: draggedIds, windowId: node.tab.windowId },
+    node.tab.url || node.tab.pendingUrl
+  )
+  // Defer DOM swap one macrotask so Chromium captures the drag ghost synchronously first,
+  // without stalling when Vivaldi throttles requestAnimationFrame in unfocused panels
+  if (dragUiTimer !== null) clearTimeout(dragUiTimer)
+  dragUiTimer = setTimeout(() => {
+    dragUiTimer = null
+    if (draggingId.value !== null) isDraggingUi.value = true
+  }, 0)
 }
 
 function onDragOver(e: DragEvent, tabId: number) {
-  if (!e.dataTransfer?.types.includes('text/vberry-tab-id')) return
+  if (props.isFiltering || !isTabDrag(e)) return
+  if (draggedSubtreeSet.value.has(tabId)) {
+    dragOverId.value = null
+    dragPosition.value = null
+    dragOverEnd.value = false
+    return
+  }
   e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const y = e.clientY - rect.top
-  const ratio = y / rect.height
+  const ratio = (e.clientY - rect.top) / Math.max(1, rect.height)
+  dragOverEnd.value = false
   dragOverId.value = tabId
   if (ratio < 0.28) dragPosition.value = 'before'
   else if (ratio > 0.72) dragPosition.value = 'after'
   else dragPosition.value = 'into'
 }
 
-function onDragLeave() {
-  dragOverId.value = null
-  dragPosition.value = null
+function onDragLeave(e: DragEvent, tabId: number) {
+  // Ignore synthetic dragleave fired when pointer moves into a child span/button inside the row
+  const row = e.currentTarget as HTMLElement | null
+  if (row && e.relatedTarget instanceof Node && row.contains(e.relatedTarget)) return
+  if (dragOverId.value === tabId) {
+    dragOverId.value = null
+    dragPosition.value = null
+  }
 }
 
 function onDrop(e: DragEvent, targetId: number) {
   e.preventDefault()
-  const raw = e.dataTransfer?.getData('text/vberry-tab-id')
+  const payload = readTabDragData(e, draggingId.value)
   const pos = dragPosition.value ?? 'after'
-  dragOverId.value = null
-  dragPosition.value = null
-  const draggedId = Number(raw)
-  if (Number.isFinite(draggedId) && draggedId !== targetId) {
-    emit('dropTab', draggedId, targetId, pos)
+  const invalid = draggedSubtreeSet.value.has(targetId)
+  clearDragState()
+  endTabDrag()
+  if (!invalid && payload && payload.tabId !== targetId) {
+    emit('dropTab', payload.tabId, targetId, pos, payload.tabIds)
   }
 }
 
-function iconSrc(tab: chrome.tabs.Tab): string {
-  return getChromeFaviconUrl(tab.url || tab.pendingUrl, 32) || tab.favIconUrl || ''
+function onEndDragOver(e: DragEvent) {
+  if (props.isFiltering || !isTabDrag(e)) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dragOverId.value = null
+  dragPosition.value = null
+  dragOverEnd.value = true
+}
+
+function onEndDragLeave(e: DragEvent) {
+  const target = e.currentTarget as HTMLElement | null
+  if (target && e.relatedTarget instanceof Node && target.contains(e.relatedTarget)) return
+  dragOverEnd.value = false
+}
+
+function onEndDrop(e: DragEvent) {
+  e.preventDefault()
+  const payload = readTabDragData(e, draggingId.value)
+  clearDragState()
+  endTabDrag()
+  if (payload) {
+    emit('dropTab', payload.tabId, null, 'after', payload.tabIds)
+  }
+}
+
+function isBelowLastRow(e: DragEvent): boolean {
+  const rows = containerRef.value?.querySelectorAll('.tab-row')
+  if (!rows || rows.length === 0) return true
+  const lastRect = rows[rows.length - 1].getBoundingClientRect()
+  return e.clientY >= lastRect.bottom - 1
+}
+
+function onContainerDragOver(e: DragEvent) {
+  if (props.isFiltering || !isTabDrag(e) || !isBelowLastRow(e)) return
+  onEndDragOver(e)
+}
+
+function onContainerDrop(e: DragEvent) {
+  if (!dragOverEnd.value && !isBelowLastRow(e)) return
+  onEndDrop(e)
 }
 
 function onAuxClick(e: MouseEvent, tabId: number) {
@@ -119,16 +225,35 @@ function onAuxClick(e: MouseEvent, tabId: number) {
     ref="containerRef"
     class="tab-tree"
     @contextmenu.self.prevent="emit('panelContextMenu', $event)"
+    @dragover.self="onContainerDragOver"
+    @dragleave.self="onEndDragLeave"
+    @drop.self="onContainerDrop"
   >
-    <div v-if="isSavedEmpty && nodes.length === 0" class="empty-state">
+    <div
+      v-if="isSavedEmpty && nodes.length === 0"
+      class="empty-state"
+      :class="{ 'drop-end': dragOverEnd }"
+      @dragover="onEndDragOver"
+      @dragleave="onEndDragLeave"
+      @drop="onEndDrop"
+    >
       <div class="empty-title">{{ groupTitle }} is empty</div>
-      <p class="empty-sub">Open a tab here or drag existing tabs onto the {{ groupTitle }} pill above.</p>
+      <p class="empty-sub">
+        Open a tab here or drag existing tabs onto the {{ groupTitle }} pill above.
+      </p>
       <button type="button" class="primary-btn" @click="emit('newTab')">
         Open tab in {{ groupTitle }}
       </button>
     </div>
 
-    <div v-else-if="nodes.length === 0" class="empty-state">
+    <div
+      v-else-if="nodes.length === 0"
+      class="empty-state"
+      :class="{ 'drop-end': dragOverEnd }"
+      @dragover="onEndDragOver"
+      @dragleave="onEndDragLeave"
+      @drop="onEndDrop"
+    >
       <div class="empty-title">
         {{ isFiltering ? 'No matching tabs' : 'No open tabs here' }}
       </div>
@@ -154,31 +279,34 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         :data-tab-id="node.id"
         class="tab-row"
         :class="{
-          active: node.tab.active,
+          active: node.isActive,
+          'active-ancestor': !node.isActive && node.folded && node.hasActiveDescendant,
           selected: selectedIds.has(node.id),
           'search-focus': highlightedId === node.id,
           discarded: node.tab.discarded,
           'is-folded': node.folded,
+          dragging: isDraggingUi && draggedSubtreeSet.has(node.id),
           'drop-before': dragOverId === node.id && dragPosition === 'before',
           'drop-into': dragOverId === node.id && dragPosition === 'into',
           'drop-after': dragOverId === node.id && dragPosition === 'after',
         }"
         :style="{ paddingLeft: `${6 + node.level * 16}px` }"
-        draggable="true"
+        :draggable="!isFiltering"
         :title="`${node.tab.title || ''}\n${node.tab.url || ''}`"
         @mousedown.left="emit('activate', node.id, $event)"
+        @click="emit('tabClick', node.id, $event)"
         @auxclick="onAuxClick($event, node.id)"
         @contextmenu.prevent="emit('contextMenu', node.tab, $event)"
-        @dragstart="onDragStart($event, node.id)"
+        @dragstart="onDragStart($event, node)"
         @dragover="onDragOver($event, node.id)"
-        @dragleave="onDragLeave"
+        @dragleave="onDragLeave($event, node.id)"
         @drop="onDrop($event, node.id)"
+        @dragend="onDragEnd"
       >
-        <template v-if="node.level > 0">
+        <template v-if="node.guides.length > 0">
           <span
-            v-for="g in guideMap.get(node.id)"
+            v-for="g in node.guides"
             :key="g.depth"
-            v-show="g.continues || g.isLeafElbow"
             class="tree-guide"
             :class="{
               'tree-elbow': g.isLeafElbow && g.continues,
@@ -193,9 +321,9 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           :class="{ 'has-children': node.hasChildren, folded: node.folded }"
         >
           <img
-            v-if="iconSrc(node.tab)"
+            v-if="getTabFaviconUrl(node.tab)"
             class="favicon"
-            :src="iconSrc(node.tab)"
+            :src="getTabFaviconUrl(node.tab)"
             alt=""
             loading="lazy"
           />
@@ -245,6 +373,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         <span
           v-if="node.folded && node.childCount > 0"
           class="branch-badge"
+          :class="{ 'has-active': node.hasActiveDescendant }"
           :title="`${node.childCount} nested tab${node.childCount === 1 ? '' : 's'} hidden — click to expand`"
           @mousedown.stop
           @click.stop="emit('toggleFold', node.id)"
@@ -316,7 +445,24 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         </button>
       </div>
 
-      <button type="button" class="new-tab-row" @click="emit('newTab')">
+      <div
+        v-if="isDraggingUi"
+        class="tree-drop-tail"
+        :class="{ 'drop-end': dragOverEnd }"
+        @dragover="onEndDragOver"
+        @dragleave="onEndDragLeave"
+        @drop="onEndDrop"
+      />
+      <button
+        v-else
+        type="button"
+        class="new-tab-row"
+        :class="{ 'drop-end': dragOverEnd }"
+        @click="emit('newTab')"
+        @dragover="onEndDragOver"
+        @dragleave="onEndDragLeave"
+        @drop="onEndDrop"
+      >
         <svg class="plus-svg" viewBox="0 0 16 16" aria-hidden="true">
           <path
             d="M8 3v10M3 8h10"
@@ -335,6 +481,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 <style scoped>
 .tab-tree {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   padding: 5px 0 18px;
 }
@@ -343,6 +491,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   position: relative;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   height: var(--tab-h);
   padding-right: 5px;
@@ -361,16 +510,32 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   background: var(--bg-selected);
 }
 
+.tab-row.active-ancestor {
+  background: color-mix(in srgb, var(--bg-active) 55%, transparent);
+}
+
+.tab-row.active-ancestor::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
 .tab-row.active {
   background: var(--bg-active);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .tab-row.active::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 5px;
-  bottom: 5px;
+  top: 4px;
+  bottom: 4px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--accent);
@@ -380,6 +545,14 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: var(--bg-selected);
+}
+
+.tab-row.active.search-focus {
+  background: var(--bg-active);
+}
+
+.tab-row.dragging {
+  opacity: 0.45;
 }
 
 .tab-row.discarded .tab-title,
@@ -399,6 +572,25 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 .tab-row.drop-into {
   outline: 1.5px solid var(--accent);
   background: var(--bg-selected);
+}
+
+.tree-drop-tail {
+  position: relative;
+  flex: 1 0 44px;
+  margin: 0 6px;
+  padding-top: 2px;
+  border-radius: 7px;
+}
+
+.tree-drop-tail.drop-end::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .tree-guide {
@@ -521,6 +713,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .tab-row.active .tab-title {
   color: var(--text);
+  font-weight: 500;
 }
 
 .branch-badge {
@@ -536,9 +729,16 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   cursor: pointer;
 }
 
+.branch-badge.has-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 .branch-badge:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .icon-action,
@@ -598,6 +798,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 .new-tab-row {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 7px;
   width: calc(100% - 12px);
   height: var(--tab-h);
@@ -622,6 +823,17 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   background: var(--bg-subtle);
   border-color: var(--border);
   color: var(--text);
+}
+
+.new-tab-row.drop-end {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.empty-state.drop-end {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: -8px;
+  border-radius: 10px;
+  background: var(--bg-selected);
 }
 
 .new-tab-row:focus-visible,

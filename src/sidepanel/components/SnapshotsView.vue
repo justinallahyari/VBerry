@@ -9,7 +9,8 @@ import {
   toArray,
 } from '@/shared/storage'
 import { getTargetWindowId } from '@/shared/env'
-import { captureSnapshot, restoreSnapshot, restoreSnapshotGroup } from '@/shared/groups'
+import { formatRelativeDateTime } from '@/shared/format'
+import { captureSnapshot, requestRestoreSnapshot, restoreSnapshotGroup } from '@/shared/groups'
 import { snapshotToMarkdown } from '@/shared/sidebery-import'
 
 export type SnapshotContextTarget =
@@ -52,31 +53,8 @@ function countTabs(snap: VBerrySnapshot): number {
   return n
 }
 
-function formatSnapDate(ts: number): string {
-  const d = new Date(ts)
-  const now = new Date()
-  const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  if (d.toDateString() === now.toDateString()) return `Today, ${timeStr}`
-  const yest = new Date(now)
-  yest.setDate(now.getDate() - 1)
-  if (d.toDateString() === yest.toDateString()) return `Yesterday, ${timeStr}`
-  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined })}, ${timeStr}`
-}
-
 async function restoreAll(snap: VBerrySnapshot, newWindow: boolean) {
-  if (newWindow) {
-    try {
-      const res = await chrome.runtime.sendMessage<{ ok?: boolean }>({
-        type: 'vberry:restore-snapshot',
-        snapshot: JSON.parse(JSON.stringify(snap)),
-        inNewWindow: true,
-      })
-      if (res?.ok) return
-    } catch {
-      // Fall back to direct restore below
-    }
-  }
-  await restoreSnapshot(snap, newWindow)
+  await requestRestoreSnapshot(snap, newWindow)
 }
 
 async function restoreWindow(win: SnapshotWindow, newWindow = true) {
@@ -170,7 +148,7 @@ onUnmounted(() => {
         @contextmenu.prevent="emit('contextMenu', { kind: 'snapshot', snapshot: snap }, $event)"
       >
         <div class="snap-meta">
-          <div class="snap-date">{{ formatSnapDate(snap.time) }}</div>
+          <div class="snap-date">{{ formatRelativeDateTime(snap.time) }}</div>
           <div class="snap-info">
             <span>{{ snap.windows.length }} win · {{ countTabs(snap) }} tabs</span>
             <span v-if="snap.source === 'sidebery'" class="tag">Sidebery</span>

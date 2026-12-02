@@ -4,7 +4,19 @@ import type { SavedPanel } from '@/shared/types'
 import { UNGROUPED_ID } from '@/shared/groups'
 import type { SnapshotContextTarget } from './SnapshotsView.vue'
 
-export type TabMenuState = { tab: chrome.tabs.Tab; x: number; y: number }
+export interface WindowMenuTarget {
+  id: number
+  title: string
+  tabCount: number
+}
+
+export type TabMenuState = {
+  tab: chrome.tabs.Tab
+  targetTabs: chrome.tabs.Tab[]
+  otherWindows?: WindowMenuTarget[]
+  x: number
+  y: number
+}
 
 export type GroupMenuPayload =
   | { kind: 'ungrouped' }
@@ -86,20 +98,53 @@ watch(
     :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
     @click.stop
   >
-    <button type="button" @click="emit('tabAction', 'new-child')">New child tab</button>
-    <button type="button" @click="emit('tabAction', 'duplicate')">Duplicate tab</button>
-    <button type="button" @click="emit('tabAction', 'pin')">
-      {{ tabMenu.tab.pinned ? 'Unpin tab' : 'Pin tab' }}
-    </button>
-    <button type="button" @click="emit('tabAction', 'mute')">
-      {{ tabMenu.tab.mutedInfo?.muted ? 'Unmute tab' : 'Mute tab' }}
-    </button>
-    <button type="button" @click="emit('tabAction', 'discard')">Unload tab</button>
-    <hr />
-    <button type="button" @click="emit('tabAction', 'indent')">Indent under tab above</button>
-    <button type="button" @click="emit('tabAction', 'outdent')">Outdent one level</button>
-    <hr />
-    <div class="ctx-label">Move to group</div>
+    <template v-if="tabMenu.targetTabs.length > 1">
+      <button type="button" @click="emit('tabAction', 'duplicate')">
+        Duplicate {{ tabMenu.targetTabs.length }} tabs
+      </button>
+      <button type="button" @click="emit('tabAction', 'pin')">
+        {{
+          tabMenu.targetTabs.every(t => t.pinned)
+            ? `Unpin ${tabMenu.targetTabs.length} tabs`
+            : `Pin ${tabMenu.targetTabs.length} tabs`
+        }}
+      </button>
+      <button type="button" @click="emit('tabAction', 'mute')">
+        {{
+          tabMenu.targetTabs.every(t => Boolean(t.mutedInfo?.muted))
+            ? `Unmute ${tabMenu.targetTabs.length} tabs`
+            : `Mute ${tabMenu.targetTabs.length} tabs`
+        }}
+      </button>
+      <button type="button" @click="emit('tabAction', 'discard')">
+        Unload {{ tabMenu.targetTabs.length }} tabs
+      </button>
+      <hr />
+      <button type="button" @click="emit('tabAction', 'indent')">
+        Indent {{ tabMenu.targetTabs.length }} tabs
+      </button>
+      <button type="button" @click="emit('tabAction', 'outdent')">
+        Outdent {{ tabMenu.targetTabs.length }} tabs
+      </button>
+      <hr />
+      <div class="ctx-label">Move {{ tabMenu.targetTabs.length }} tabs to group</div>
+    </template>
+    <template v-else>
+      <button type="button" @click="emit('tabAction', 'new-child')">New child tab</button>
+      <button type="button" @click="emit('tabAction', 'duplicate')">Duplicate tab</button>
+      <button type="button" @click="emit('tabAction', 'pin')">
+        {{ tabMenu.tab.pinned ? 'Unpin tab' : 'Pin tab' }}
+      </button>
+      <button type="button" @click="emit('tabAction', 'mute')">
+        {{ tabMenu.tab.mutedInfo?.muted ? 'Unmute tab' : 'Mute tab' }}
+      </button>
+      <button type="button" @click="emit('tabAction', 'discard')">Unload tab</button>
+      <hr />
+      <button type="button" @click="emit('tabAction', 'indent')">Indent under tab above</button>
+      <button type="button" @click="emit('tabAction', 'outdent')">Outdent one level</button>
+      <hr />
+      <div class="ctx-label">Move to group</div>
+    </template>
     <button type="button" @click="emit('tabAction', 'move-group', UNGROUPED_ID)">
       <span class="ctx-group-pill" style="--pill-color: var(--accent)">Tabs (ungrouped)</span>
     </button>
@@ -124,10 +169,49 @@ watch(
       </span>
     </button>
     <hr />
-    <button type="button" class="danger" @click="emit('tabAction', 'close-branch')">
+    <template v-if="tabMenu.otherWindows?.length">
+      <div class="ctx-label">
+        {{
+          tabMenu.targetTabs.length > 1
+            ? `Move ${tabMenu.targetTabs.length} tabs to window`
+            : 'Move to window'
+        }}
+      </div>
+      <button
+        v-for="w in tabMenu.otherWindows"
+        :key="`win_${w.id}`"
+        type="button"
+        class="ctx-win-btn"
+        :title="`${w.title} (${w.tabCount} ${w.tabCount === 1 ? 'tab' : 'tabs'})`"
+        @click="emit('tabAction', 'move-window', w.id)"
+      >
+        <span class="ctx-win-title">{{ w.title }}</span>
+        <span class="ctx-win-count">{{ w.tabCount }}</span>
+      </button>
+    </template>
+    <button type="button" @click="emit('tabAction', 'open-private')">
+      {{
+        tabMenu.targetTabs.length > 1
+          ? `Open ${tabMenu.targetTabs.length} tabs in private window`
+          : 'Open in private window'
+      }}
+    </button>
+    <hr />
+    <button
+      v-if="tabMenu.targetTabs.length <= 1"
+      type="button"
+      class="danger"
+      @click="emit('tabAction', 'close-branch')"
+    >
       Close branch
     </button>
-    <button type="button" class="danger" @click="emit('tabAction', 'close')">Close tab</button>
+    <button type="button" class="danger" @click="emit('tabAction', 'close')">
+      {{
+        tabMenu.targetTabs.length > 1
+          ? `Close ${tabMenu.targetTabs.length} tabs`
+          : 'Close tab'
+      }}
+    </button>
   </div>
 
   <!-- Panel / Group Context Menu -->
@@ -422,5 +506,23 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ctx-win-btn {
+  justify-content: space-between;
+}
+
+.ctx-win-title {
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-win-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 </style>

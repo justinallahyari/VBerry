@@ -136,40 +136,17 @@ async function findOrCreateSavedPanel(
 }
 
 /**
- * Serialize a group's tabs in depth-first pre-order so every child immediately follows
- * its true parent/siblings, guaranteeing lossless tree reconstruction from `level`.
+ * Serialize a group's tabs in depth-first pre-order (guaranteed by `buildTabTree`)
+ * so every child immediately follows its true parent/siblings for lossless restore.
  */
 function treeToSnapshotTabs(tabs: chrome.tabs.Tab[], treeMeta: TabTreeMap): SnapshotTab[] {
   const ordered = tabs.slice().sort((a, b) => a.index - b.index)
-  const nodes = buildTabTree(ordered, treeMeta)
-  const childrenByParent = new Map<number, typeof nodes>()
-  const roots: typeof nodes = []
-
-  for (const node of nodes) {
-    if (node.parentId === undefined) {
-      roots.push(node)
-    } else {
-      const list = childrenByParent.get(node.parentId)
-      if (list) list.push(node)
-      else childrenByParent.set(node.parentId, [node])
-    }
-  }
-
-  const out: SnapshotTab[] = []
-  function visit(node: (typeof nodes)[number], depth: number): void {
-    out.push({
-      url: node.tab.url || node.tab.pendingUrl || '',
-      title: node.tab.title || node.tab.url || '',
-      level: depth,
-      folded: node.folded || undefined,
-    })
-    for (const child of childrenByParent.get(node.id) ?? []) {
-      visit(child, depth + 1)
-    }
-  }
-
-  for (const root of roots) visit(root, 0)
-  return out
+  return buildTabTree(ordered, treeMeta).map(node => ({
+    url: node.tab.url || node.tab.pendingUrl || '',
+    title: node.tab.title || node.tab.url || '',
+    level: node.level,
+    folded: node.folded || undefined,
+  }))
 }
 
 /**
@@ -551,4 +528,45 @@ export async function restoreSnapshot(
       }
     }
   }
+}
+
+/**
+ * Ask the background service worker to restore a snapshot (survives popup/sidepanel closing
+ * when opening a new window), falling back to direct restoration if unavailable.
+ */
+export async function requestRestoreSnapshot(
+  snapshot: VBerrySnapshot,
+  inNewWindow: boolean
+): Promise<void> {
+  if (inNewWindow) {
+    const res = await chrome.runtime
+      ?.sendMessage<{ ok?: boolean }>({
+        type: 'vberry:restore-snapshot',
+        snapshot: JSON.parse(JSON.stringify(snapshot)),
+        inNewWindow: true,
+      })
+      .catch(() => null)
+    if (res?.ok) return
+  }
+  await restoreSnapshot(snapshot, inNewWindow)
+}
+
+/**
+ * Ask the background service worker to discard tabs atomically (preserving tree ID remaps),
+ * falling back to direct discard if unavailable.
+ */
+export async function requestDiscardTabs(
+  tabIds: number[],
+  windowTabs: chrome.tabs.Tab[],
+  windowId: number
+): Promise<void> {
+  if (!tabIds.length) return
+  const res = await chrome.runtime
+    ?.sendMessage<{ ok?: boolean }>({
+      type: 'vberry:discard-tabs',
+      tabIds,
+      windowId,
+    })
+    .catch(() => null)
+  if (!res?.ok) await discardTabs(tabIds, windowTabs, windowId)
 }

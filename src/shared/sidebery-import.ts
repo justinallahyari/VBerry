@@ -540,7 +540,7 @@ export async function exportBackupJson(): Promise<{ filename: string; json: stri
   ])
 
   const payload = {
-    vberryVersion: '6.6.0',
+    vberryVersion: chrome.runtime?.getManifest?.().version || '6.6.0',
     exportedAt: Date.now(),
     settings: { ...DEFAULT_SETTINGS, ...settings },
     savedPanels,
