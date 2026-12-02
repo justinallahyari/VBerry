@@ -3,7 +3,6 @@ import {
   applyDropToTreeMeta,
   buildTabTree,
   computeRawDropIndex,
-  computeTabDropIndex,
   getAncestorIds,
   getSubtreeIds,
   indentTab,
@@ -180,21 +179,20 @@ describe('Tab Tree Engine', () => {
     expect(setAllFolded(tabs, { ...meta, 1: { folded: true } }, false)[1]).toBeUndefined()
   })
 
-  it('computes accurate move indices when dragging tabs upward, downward, into, and after subtrees', () => {
+  it('computes accurate raw drop boundaries before, into, and after subtrees', () => {
     const flat = [tab(1, 0), tab(2, 1), tab(3, 2), tab(4, 3)]
-    expect(computeTabDropIndex(flat, {}, [1], 3, 'after')).toBe(2)
-    expect(computeTabDropIndex(flat, {}, [1], 3, 'before')).toBe(1)
-    expect(computeTabDropIndex(flat, {}, [4], 2, 'before')).toBe(1)
-    expect(computeTabDropIndex(flat, {}, [4], 2, 'into')).toBe(2)
+    expect(computeRawDropIndex(flat, {}, 3, 'after')).toBe(3)
+    expect(computeRawDropIndex(flat, {}, 3, 'before')).toBe(2)
+    expect(computeRawDropIndex(flat, {}, 2, 'before')).toBe(1)
+    expect(computeRawDropIndex(flat, {}, 2, 'into')).toBe(2)
 
-    // Dragging subtree [1, 2] downward after parent [3, 4] lands at index 2 ([3, 4, 1, 2])
+    // Dropping after parent 3 (whose child 4 is at index 3) skips past child 4 -> index 4
     const nested: TabTreeMap = { 2: { parentId: 1 }, 4: { parentId: 3 } }
-    expect(computeTabDropIndex(flat, nested, [1, 2], 3, 'after')).toBe(2)
+    expect(computeRawDropIndex(flat, nested, 3, 'after')).toBe(4)
 
-    // Dragging tab 1 after folded parent 2 (whose child 3 is at index 2) skips past child 3 -> index 2
+    // Dropping after folded parent 2 (whose child 3 is at index 2) skips past child 3 -> index 3
     const foldedParent: TabTreeMap = { 2: { folded: true }, 3: { parentId: 2 } }
-    expect(computeTabDropIndex(flat, foldedParent, [1], 2, 'after')).toBe(2)
-    expect(computeTabDropIndex(flat, foldedParent, [4], 2, 'after')).toBe(3)
+    expect(computeRawDropIndex(flat, foldedParent, 2, 'after')).toBe(3)
   })
 
   it('plans exact sequential single-tab moves for dragging trees downward, upward, and under the last tab', () => {

@@ -36,7 +36,7 @@ const CHUNK_CHAR_LIMIT = 7_600
 const MAX_TOMBSTONES = 150
 
 export const SYNC_CFG_META_KEY = 'vb_cfg_m'
-export const SYNC_CFG_CHUNK_PREFIX = 'vb_cfg_'
+const SYNC_CFG_CHUNK_PREFIX = 'vb_cfg_'
 export const SYNC_SNP_META_KEY = 'vb_snp_m'
 export const SYNC_SNP_CHUNK_PREFIX = 'vb_snp_'
 
@@ -66,7 +66,7 @@ interface SyncedSnapshotsPayload {
 const utf8Encoder = new TextEncoder()
 const utf8Decoder = new TextDecoder()
 
-export function fnv1a32(str: string): number {
+function fnv1a32(str: string): number {
   let hash = 0x811c9dc5
   for (let i = 0; i < str.length; i++) {
     hash ^= str.charCodeAt(i)
@@ -93,17 +93,24 @@ function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return out
 }
 
+async function transformBytes(
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream
+): Promise<Uint8Array> {
+  const writer = stream.writable.getWriter()
+  void writer.write(bytes)
+  void writer.close()
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer())
+}
+
 export async function encodeSyncPayload(data: unknown): Promise<string> {
   const json = JSON.stringify(data)
   if (typeof CompressionStream === 'function') {
     try {
-      const cs = new CompressionStream('deflate-raw')
-      const writer = cs.writable.getWriter()
-      void writer.write(utf8Encoder.encode(json))
-      void writer.close()
-      const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer())
+      const rawBytes = utf8Encoder.encode(json)
+      const compressed = await transformBytes(rawBytes, new CompressionStream('deflate-raw'))
       const b64 = bytesToBase64(compressed)
-      if (b64.length + 2 < utf8Encoder.encode(json).byteLength) {
+      if (b64.length + 2 < rawBytes.byteLength) {
         return `d:${b64}`
       }
     } catch {
@@ -119,11 +126,7 @@ export async function decodeSyncPayload<T = unknown>(encoded: string): Promise<T
       throw new Error('DecompressionStream unavailable')
     }
     const bytes = base64ToBytes(encoded.slice(2))
-    const ds = new DecompressionStream('deflate-raw')
-    const writer = ds.writable.getWriter()
-    void writer.write(bytes)
-    void writer.close()
-    const decompressed = new Uint8Array(await new Response(ds.readable).arrayBuffer())
+    const decompressed = await transformBytes(bytes, new DecompressionStream('deflate-raw'))
     return JSON.parse(utf8Decoder.decode(decompressed)) as T
   }
   if (encoded.startsWith('j:')) {
@@ -132,7 +135,7 @@ export async function decodeSyncPayload<T = unknown>(encoded: string): Promise<T
   throw new Error('Unrecognized sync payload header')
 }
 
-export function splitIntoChunks(encoded: string, limit = CHUNK_CHAR_LIMIT): string[] {
+function splitIntoChunks(encoded: string, limit = CHUNK_CHAR_LIMIT): string[] {
   if (!encoded.length) return []
   const chunks: string[] = []
   for (let i = 0; i < encoded.length; i += limit) {
@@ -257,7 +260,7 @@ async function applyDiffWriteToSync(
   }
 }
 
-export function mergeSnapshotsWithTombstones(
+function mergeSnapshotsWithTombstones(
   localSnapshots: VBerrySnapshot[],
   remoteSnapshots: VBerrySnapshot[],
   localDeletedIds: string[],
@@ -378,6 +381,23 @@ function withSyncLock(fn: () => Promise<SyncStateMeta>): Promise<SyncStateMeta> 
   return next
 }
 
+function computePushRev(localUpdatedAt: number, remoteRev: number, forcePush?: boolean): number {
+  if (forcePush) return Math.max(Date.now(), localUpdatedAt, remoteRev + 1)
+  return localUpdatedAt > remoteRev ? localUpdatedAt : Math.max(Date.now(), remoteRev + 1)
+}
+
+async function measureSyncBytes(
+  syncArea: chrome.storage.SyncStorageArea,
+  fallbackMap?: Record<string, unknown>
+): Promise<number> {
+  if (typeof syncArea.getBytesInUse === 'function') {
+    const measured = await syncArea.getBytesInUse(null).catch(() => null)
+    if (typeof measured === 'number') return measured
+  }
+  const data = fallbackMap ?? ((await syncArea.get(null).catch(() => ({}))) as Record<string, unknown>)
+  return estimateSyncMapBytes(data)
+}
+
 /**
  * Reconcile local settings, saved groups, and snapshots with `chrome.storage.sync`.
  * Safe to call from startup (`pullOnly: true`), debounced local storage listeners,
@@ -398,13 +418,8 @@ export async function reconcileSync(opts?: {
     }
 
     if (!config.enabled) {
-      const bytes = await syncArea
-        .getBytesInUse?.(null)
-        .catch(async () => estimateSyncMapBytes(await syncArea.get(null).catch(() => ({}))))
-      return saveSyncMeta({
-        bytesInUse: typeof bytes === 'number' ? bytes : meta.bytesInUse,
-        lastError: null,
-      })
+      const bytes = await measureSyncBytes(syncArea)
+      return saveSyncMeta({ bytesInUse: bytes, lastError: null })
     }
 
     try {
@@ -447,11 +462,7 @@ export async function reconcileSync(opts?: {
 
           if (shouldPushCfg) {
             const [settings, savedPanels] = await Promise.all([loadSettings(), loadSavedPanels()])
-            const pushRev = opts?.forcePush
-              ? Math.max(Date.now(), meta.settingsUpdatedAt, remoteRev + 1)
-              : meta.settingsUpdatedAt > remoteRev
-                ? meta.settingsUpdatedAt
-                : Math.max(Date.now(), remoteRev + 1)
+            const pushRev = computePushRev(meta.settingsUpdatedAt, remoteRev, opts?.forcePush)
             const payload: SyncedConfigPayload = {
               v: 1,
               settings,
@@ -464,13 +475,10 @@ export async function reconcileSync(opts?: {
               encoded,
               { v: 1, rev: pushRev, by: meta.deviceId }
             )
-            const otherBytes = countOtherSyncBytes(currentSync, [SYNC_CFG_CHUNK_PREFIX])
-            if (otherBytes + estimateSyncMapBytes(entries) > SAFE_SYNC_TOTAL_BYTES) {
-              if (estimateSyncMapBytes(entries) > SAFE_SYNC_TOTAL_BYTES) {
-                throw new Error(
-                  'Settings & custom CSS exceed the 100 KB browser sync limit. Shorten custom CSS to sync.'
-                )
-              }
+            if (estimateSyncMapBytes(entries) > SAFE_SYNC_TOTAL_BYTES) {
+              throw new Error(
+                'Settings & custom CSS exceed the 100 KB browser sync limit. Shorten custom CSS to sync.'
+              )
             }
             const chunkCount = (entries[SYNC_CFG_META_KEY] as SyncChunkMeta).n
             await applyDiffWriteToSync(currentSync, entries, SYNC_CFG_CHUNK_PREFIX, chunkCount)
@@ -543,11 +551,7 @@ export async function reconcileSync(opts?: {
               (remoteSnpBundle !== null && effectiveRemoteMissing))
 
           const nextRev = shouldPushSnapshots
-            ? opts?.forcePush
-              ? Math.max(Date.now(), meta.snapshotsUpdatedAt, remoteRev + 1)
-              : meta.snapshotsUpdatedAt > remoteRev
-                ? meta.snapshotsUpdatedAt
-                : Math.max(Date.now(), remoteRev + 1)
+            ? computePushRev(meta.snapshotsUpdatedAt, remoteRev, opts?.forcePush)
             : Math.max(remoteRev, meta.snapshotsUpdatedAt)
 
           if (merged.localChanged || merged.deletedIds.length !== meta.deletedSnapshotIds.length) {
@@ -592,10 +596,7 @@ export async function reconcileSync(opts?: {
         }
       }
 
-      const measuredBytes =
-        typeof syncArea.getBytesInUse === 'function'
-          ? await syncArea.getBytesInUse(null).catch(() => estimateSyncMapBytes(currentSync))
-          : estimateSyncMapBytes(currentSync)
+      const measuredBytes = await measureSyncBytes(syncArea, currentSync)
 
       return await saveSyncMeta({
         bytesInUse: measuredBytes,

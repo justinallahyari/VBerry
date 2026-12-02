@@ -61,16 +61,23 @@ function buildAcyclicParentMap(
   return parentMap
 }
 
-/**
- * Build a flat, renderable DFS pre-order tree list from a panel's ordered Chrome tabs and tree
- * metadata. Strictly O(N), cycle-safe, immune to out-of-order Chrome tab indices, and precomputes
- * active-descendant flags and tree branch guides in the same walk.
- */
-export function buildTabTree(
+function clearFolded(meta: TabTreeMap, id: number): boolean {
+  const cur = meta[id]
+  if (!cur?.folded) return false
+  const { folded: _, ...rest } = cur
+  if (Object.keys(rest).length) meta[id] = rest
+  else delete meta[id]
+  return true
+}
+
+function groupTabsByParent(
   tabs: chrome.tabs.Tab[],
-  meta: TabTreeMap,
-  activeTabId?: number | null
-): TreeTabNode[] {
+  meta: TabTreeMap
+): {
+  parentMap: Map<number, number | undefined>
+  roots: chrome.tabs.Tab[]
+  childrenByParent: Map<number, chrome.tabs.Tab[]>
+} {
   const parentMap = buildAcyclicParentMap(tabs, meta)
   const roots: chrome.tabs.Tab[] = []
   const childrenByParent = new Map<number, chrome.tabs.Tab[]>()
@@ -89,6 +96,21 @@ export function buildTabTree(
       list.push(tab)
     }
   }
+
+  return { parentMap, roots, childrenByParent }
+}
+
+/**
+ * Build a flat, renderable DFS pre-order tree list from a panel's ordered Chrome tabs and tree
+ * metadata. Strictly O(N), cycle-safe, immune to out-of-order Chrome tab indices, and precomputes
+ * active-descendant flags and tree branch guides in the same walk.
+ */
+export function buildTabTree(
+  tabs: chrome.tabs.Tab[],
+  meta: TabTreeMap,
+  activeTabId?: number | null
+): TreeTabNode[] {
+  const { parentMap, roots, childrenByParent } = groupTabsByParent(tabs, meta)
 
   const isNodeActive = (tab: chrome.tabs.Tab): boolean =>
     activeTabId !== undefined ? tab.id === activeTabId : Boolean(tab.active)
@@ -183,28 +205,14 @@ export function buildTabTree(
  * Return [rootId, ...allDescendantIds] in depth-first tree order (safe even if tabs are out of order).
  */
 export function getSubtreeIds(rootId: number, tabs: chrome.tabs.Tab[], meta: TabTreeMap): number[] {
-  const parentMap = buildAcyclicParentMap(tabs, meta)
+  const { parentMap, childrenByParent } = groupTabsByParent(tabs, meta)
   if (!parentMap.has(rootId)) return [rootId]
-
-  const childrenByParent = new Map<number, number[]>()
-  for (const tab of tabs) {
-    if (tab.id === undefined) continue
-    const p = parentMap.get(tab.id)
-    if (p !== undefined) {
-      let list = childrenByParent.get(p)
-      if (!list) {
-        list = []
-        childrenByParent.set(p, list)
-      }
-      list.push(tab.id)
-    }
-  }
 
   const result: number[] = []
   function collect(id: number): void {
     result.push(id)
-    for (const childId of childrenByParent.get(id) ?? []) {
-      collect(childId)
+    for (const child of childrenByParent.get(id) ?? []) {
+      collect(child.id!)
     }
   }
   collect(rootId)
@@ -234,17 +242,12 @@ export function unfoldAncestors(tabId: number, meta: TabTreeMap): TabTreeMap | n
   let changed = false
   const next: TabTreeMap = { ...meta }
   for (const aid of ancestors) {
-    if (next[aid]?.folded) {
-      const { folded: _, ...rest } = next[aid]
-      if (Object.keys(rest).length) next[aid] = rest
-      else delete next[aid]
-      changed = true
-    }
+    if (clearFolded(next, aid)) changed = true
   }
   return changed ? next : null
 }
 
-export interface SequentialTabMove {
+interface SequentialTabMove {
   tabId: number
   index: number
 }
@@ -337,31 +340,7 @@ export function computeRawDropIndex(
   return maxIdx + 1
 }
 
-/**
- * Compute the post-removal target index when dropping `subtreeIds` relative to `targetId`.
- */
-export function computeTabDropIndex(
-  tabs: chrome.tabs.Tab[],
-  meta: TabTreeMap,
-  subtreeIds: number[],
-  targetId: number,
-  position: 'before' | 'into' | 'after'
-): number {
-  const targetTab = tabs.find(t => t.id === targetId)
-  if (!targetTab) return 0
-
-  const rawIdx = computeRawDropIndex(tabs, meta, targetId, position)
-  const movingSet = new Set(subtreeIds)
-  let beforeCount = 0
-  for (const t of tabs) {
-    if (t.id !== undefined && movingSet.has(t.id) && t.index < rawIdx) {
-      beforeCount++
-    }
-  }
-  return Math.max(0, rawIdx - beforeCount)
-}
-
-export interface TabDropPlan {
+interface TabDropPlan {
   moveIds: number[]
   draggedRootIds: number[]
 }
@@ -420,11 +399,7 @@ export function applyDropToTreeMeta(
     for (const id of draggedRootIds) {
       if (id !== targetId) setParentId(next, id, targetId)
     }
-    if (next[targetId]?.folded) {
-      const { folded: _, ...rest } = next[targetId]
-      if (Object.keys(rest).length) next[targetId] = rest
-      else delete next[targetId]
-    }
+    clearFolded(next, targetId)
     return next
   }
 
@@ -524,15 +499,11 @@ export function reparentOnRemove(removedTabId: number, meta: TabTreeMap): TabTre
 
 export function toggleFold(tabId: number, meta: TabTreeMap): TabTreeMap {
   const cur = meta[tabId]
-  const nextFolded = !cur?.folded
-  if (nextFolded) {
+  if (!cur?.folded) {
     return { ...meta, [tabId]: { ...cur, folded: true } }
   }
-  if (!cur) return meta
   const next: TabTreeMap = { ...meta }
-  const { folded: _, ...rest } = cur
-  if (Object.keys(rest).length) next[tabId] = rest
-  else delete next[tabId]
+  clearFolded(next, tabId)
   return next
 }
 
@@ -545,13 +516,8 @@ export function setAllFolded(
   const next: TabTreeMap = { ...meta }
   for (const n of nodes) {
     if (!n.hasChildren) continue
-    if (folded) {
-      next[n.id] = { ...next[n.id], folded: true }
-    } else if (next[n.id]?.folded) {
-      const { folded: _, ...rest } = next[n.id]
-      if (Object.keys(rest).length) next[n.id] = rest
-      else delete next[n.id]
-    }
+    if (folded) next[n.id] = { ...next[n.id], folded: true }
+    else clearFolded(next, n.id)
   }
   return next
 }
@@ -564,24 +530,7 @@ export function sortPanelTabsPreservingTrees(
   meta: TabTreeMap,
   by: 'title' | 'url'
 ): number[] {
-  const parentMap = buildAcyclicParentMap(panelTabs, meta)
-  const roots: chrome.tabs.Tab[] = []
-  const childrenByParent = new Map<number, chrome.tabs.Tab[]>()
-
-  for (const tab of panelTabs) {
-    if (tab.id === undefined) continue
-    const p = parentMap.get(tab.id)
-    if (p === undefined) {
-      roots.push(tab)
-    } else {
-      let list = childrenByParent.get(p)
-      if (!list) {
-        list = []
-        childrenByParent.set(p, list)
-      }
-      list.push(tab)
-    }
-  }
+  const { roots, childrenByParent } = groupTabsByParent(panelTabs, meta)
 
   const compare = (a: chrome.tabs.Tab, b: chrome.tabs.Tab): number => {
     const av = (by === 'url' ? a.url || a.pendingUrl : a.title) || ''

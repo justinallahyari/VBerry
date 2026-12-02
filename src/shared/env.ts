@@ -235,3 +235,10 @@ export async function getTargetWindowId(): Promise<number> {
   const cur = await chrome.windows.getCurrent().catch(() => undefined)
   return cur?.id ?? -1
 }
+
+export async function openShortcutsPage(): Promise<void> {
+  const url = (await isVivaldi())
+    ? 'vivaldi://extensions/shortcuts'
+    : 'chrome://extensions/shortcuts'
+  await chrome.tabs.create({ url, active: true }).catch(() => {})
+}

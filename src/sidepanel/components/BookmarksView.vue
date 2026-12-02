@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getChromeFaviconUrl } from '@/shared/storage'
 import { shortHost } from '@/shared/format'
-import { rankSearchItems } from '@/shared/search'
+import { rankBookmarkResults } from '@/shared/search'
 import {
   collectBookmarkFolders,
   computeBookmarkDropDestination,
@@ -15,6 +15,7 @@ import {
   type BookmarkDropPosition,
   type BookmarkFolderOption,
 } from '@/shared/bookmarks'
+import SiteFavicon from './SiteFavicon.vue'
 
 const props = defineProps<{
   query: string
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   addFolder: [parentId: string]
   bookmarkActiveTab: [parentId: string]
   editBookmark: [node: chrome.bookmarks.BookmarkTreeNode]
+  resultCount: [count: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -62,12 +64,7 @@ async function runSearch(q: string) {
   }
   const hits = await searchNonTrashBookmarks(trimmed)
   if (seq !== searchSeq) return
-  const links = hits.filter(h => Boolean(h.url))
-  searchResults.value = rankSearchItems(links, trimmed, h => ({
-    title: h.title,
-    url: h.url,
-    tieBreaker: h.dateAdded ?? 0,
-  }))
+  searchResults.value = rankBookmarkResults(hits, trimmed)
 }
 
 async function load() {
@@ -277,6 +274,12 @@ defineExpose({
 })
 
 watch(
+  () => [props.query.trim(), searchResults.value.length, flatBookmarks.value.length] as const,
+  ([q, srLen, flatLen]) => emit('resultCount', q ? srLen : flatLen),
+  { immediate: true }
+)
+
+watch(
   () => props.activeIndex,
   async idx => {
     if (idx === undefined || idx < 0) return
@@ -321,6 +324,7 @@ onUnmounted(() => {
         type="button"
         class="tb-btn"
         title="Add a new bookmark"
+        aria-label="Add bookmark"
         @click="emit('addBookmark', getDefaultFolderId())"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -356,6 +360,7 @@ onUnmounted(() => {
         type="button"
         class="tb-btn"
         title="Create a new bookmark folder"
+        aria-label="New folder"
         @click="emit('addFolder', getDefaultFolderId())"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -373,6 +378,7 @@ onUnmounted(() => {
         type="button"
         class="tb-btn tb-icon"
         :title="allExpanded ? 'Collapse all folders' : 'Expand all folders'"
+        :aria-label="allExpanded ? 'Collapse all folders' : 'Expand all folders'"
         @click="allExpanded ? collapseAll() : expandAll()"
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -419,7 +425,7 @@ onUnmounted(() => {
           @auxclick.middle.prevent="item.url && emit('openUrl', item.url, true)"
           @contextmenu.prevent="emit('contextMenu', item, $event)"
         >
-          <img class="fav" :src="getChromeFaviconUrl(item.url, 32)" alt="" />
+          <SiteFavicon class="fav" :src="getChromeFaviconUrl(item.url, 32)" />
           <span class="title">{{ item.title || item.url }}</span>
           <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
           <button
@@ -427,6 +433,7 @@ onUnmounted(() => {
             tabindex="-1"
             class="row-btn"
             title="Edit bookmark"
+            aria-label="Edit bookmark"
             @mousedown.stop
             @click.stop="emit('editBookmark', item)"
           >
@@ -445,6 +452,7 @@ onUnmounted(() => {
             tabindex="-1"
             class="row-btn del"
             title="Delete bookmark"
+            aria-label="Delete bookmark"
             @mousedown.stop
             @click.stop="deleteBookmark(item)"
           >
@@ -523,7 +531,7 @@ onUnmounted(() => {
               />
             </svg>
           </span>
-          <img v-else class="fav" :src="getChromeFaviconUrl(item.node.url, 32)" alt="" />
+          <SiteFavicon v-else class="fav" :src="getChromeFaviconUrl(item.node.url, 32)" />
           <span class="title">{{ item.node.title || item.node.url || 'Untitled' }}</span>
           <span v-if="item.isFolder && item.node.children?.length" class="folder-count">
             {{ item.node.children.length }}
@@ -537,6 +545,7 @@ onUnmounted(() => {
               tabindex="-1"
               class="row-btn"
               :title="item.isFolder ? 'Edit or move folder' : 'Edit bookmark'"
+              :aria-label="item.isFolder ? 'Edit or move folder' : 'Edit bookmark'"
               @mousedown.stop
               @click.stop="emit('editBookmark', item.node)"
             >
@@ -555,6 +564,7 @@ onUnmounted(() => {
               tabindex="-1"
               class="row-btn del"
               :title="item.isFolder ? 'Delete folder' : 'Delete bookmark'"
+              :aria-label="item.isFolder ? 'Delete folder' : 'Delete bookmark'"
               @mousedown.stop
               @click.stop="deleteBookmark(item.node)"
             >
@@ -577,6 +587,8 @@ onUnmounted(() => {
 
 <style scoped>
 .bm-shell {
+  container-type: inline-size;
+  container-name: bm-shell;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -590,6 +602,21 @@ onUnmounted(() => {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg));
+}
+
+@container bm-shell (max-width: 274px) {
+  .bm-toolbar {
+    gap: 4px;
+    padding: 5px 6px;
+  }
+
+  .tb-btn {
+    padding: 0 7px;
+  }
+
+  .tb-btn:not(.tb-accent) span {
+    display: none;
+  }
 }
 
 .tb-btn {
@@ -684,8 +711,8 @@ onUnmounted(() => {
 .row.search-focus,
 .row.revealed {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
-  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
 }
 
 .row.dragging {

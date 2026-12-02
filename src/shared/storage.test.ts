@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { loadSavedPanels, saveSavedPanels, STORAGE_KEYS } from './storage'
+import { loadSavedPanels, resolveBarPositions, saveSavedPanels, STORAGE_KEYS } from './storage'
 import type { SavedPanel } from './types'
 
 describe('storage serialization safety', () => {
@@ -46,5 +46,31 @@ describe('storage serialization safety', () => {
     expect(Array.isArray(panels)).toBe(true)
     expect(panels).toHaveLength(1)
     expect(panels[0].title).toBe('Work')
+  })
+
+  it('resolves combined and separate dock/groups bar positions', () => {
+    expect(
+      resolveBarPositions({
+        combinePanelsAndGroups: false,
+        panelButtonsPosition: 'left',
+        groupsBarPosition: 'bottom',
+      })
+    ).toEqual({ dockPos: 'left', groupsPos: 'bottom' })
+
+    expect(
+      resolveBarPositions({
+        combinePanelsAndGroups: true,
+        panelButtonsPosition: 'left',
+        groupsBarPosition: 'bottom',
+      })
+    ).toEqual({ dockPos: 'top', groupsPos: 'top' })
+
+    expect(
+      resolveBarPositions({
+        combinePanelsAndGroups: true,
+        panelButtonsPosition: 'bottom',
+        groupsBarPosition: 'top',
+      })
+    ).toEqual({ dockPos: 'bottom', groupsPos: 'bottom' })
   })
 })

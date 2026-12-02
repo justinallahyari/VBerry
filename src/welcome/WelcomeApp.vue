@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { DEFAULT_SETTINGS, type Settings, type ThemeId } from '@/shared/types'
-import { isVivaldi } from '@/shared/env'
+import { isVivaldi, openShortcutsPage } from '@/shared/env'
 import { loadSettings, normalizeSettings, saveSettings, STORAGE_KEYS } from '@/shared/storage'
 import { applyVisualTheme, getEffectivePresetPalette } from '@/shared/themes'
 
@@ -10,6 +10,9 @@ const settings = ref<Settings>({ ...DEFAULT_SETTINGS })
 const vivaldiDetected = ref(false)
 const showMoreShortcuts = ref(false)
 const savedNotice = ref('')
+const activeStep = ref('step-keys')
+
+const STEP_IDS = ['step-keys', 'step-style', 'step-browser', 'step-vivaldi'] as const
 
 const QUICK_THEMES = computed(() => {
   const browserThemeId: ThemeId = vivaldiDetected.value ? 'vivaldi' : 'chrome'
@@ -135,13 +138,6 @@ async function loadCommands() {
   }
 }
 
-async function openShortcutsPage() {
-  const url = vivaldiDetected.value
-    ? 'vivaldi://extensions/shortcuts'
-    : 'chrome://extensions/shortcuts'
-  await chrome.tabs.create({ url, active: true }).catch(() => {})
-}
-
 function openSettings(hash = '') {
   const base = chrome.runtime.getURL('options.html')
   if (hash) {
@@ -152,7 +148,20 @@ function openSettings(hash = '') {
 }
 
 function scrollToStep(id: string) {
+  activeStep.value = id
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function onScrollSpy() {
+  const threshold = 140
+  for (let i = STEP_IDS.length - 1; i >= 0; i--) {
+    const el = document.getElementById(STEP_IDS[i])
+    if (el && el.getBoundingClientRect().top <= threshold) {
+      activeStep.value = STEP_IDS[i]
+      return
+    }
+  }
+  activeStep.value = STEP_IDS[0]
 }
 
 function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
@@ -168,11 +177,13 @@ onMounted(async () => {
   vivaldiDetected.value = viv
   applyVisualTheme(loaded)
   window.addEventListener('focus', loadCommands)
+  window.addEventListener('scroll', onScrollSpy, { passive: true })
   chrome.storage?.onChanged?.addListener(onStorageChanged)
 })
 
 onUnmounted(() => {
   window.removeEventListener('focus', loadCommands)
+  window.removeEventListener('scroll', onScrollSpy)
   chrome.storage?.onChanged?.removeListener(onStorageChanged)
 })
 </script>
@@ -191,19 +202,44 @@ onUnmounted(() => {
         </div>
 
         <nav class="step-nav" aria-label="Setup steps">
-          <button type="button" class="step-pill" @click="scrollToStep('step-keys')">
+          <button
+            type="button"
+            class="step-pill"
+            :class="{ active: activeStep === 'step-keys' }"
+            :aria-current="activeStep === 'step-keys' ? 'step' : undefined"
+            @click="scrollToStep('step-keys')"
+          >
             <span class="step-num">1</span>
             <span>Shortcuts</span>
           </button>
-          <button type="button" class="step-pill" @click="scrollToStep('step-style')">
+          <button
+            type="button"
+            class="step-pill"
+            :class="{ active: activeStep === 'step-style' }"
+            :aria-current="activeStep === 'step-style' ? 'step' : undefined"
+            @click="scrollToStep('step-style')"
+          >
             <span class="step-num">2</span>
             <span>Style</span>
           </button>
-          <button type="button" class="step-pill" @click="scrollToStep('step-browser')">
+          <button
+            type="button"
+            class="step-pill"
+            :class="{ active: activeStep === 'step-browser' }"
+            :aria-current="activeStep === 'step-browser' ? 'step' : undefined"
+            @click="scrollToStep('step-browser')"
+          >
             <span class="step-num">3</span>
             <span>Browser</span>
           </button>
-          <button type="button" class="step-pill" @click="scrollToStep('step-vivaldi')">
+          <span class="step-sep" aria-hidden="true" />
+          <button
+            type="button"
+            class="step-pill"
+            :class="{ active: activeStep === 'step-vivaldi' }"
+            :aria-current="activeStep === 'step-vivaldi' ? 'step' : undefined"
+            @click="scrollToStep('step-vivaldi')"
+          >
             <span>For Vivaldi</span>
           </button>
         </nav>
@@ -221,7 +257,6 @@ onUnmounted(() => {
       <section id="step-keys" class="hero-card">
         <div class="hero-top">
           <div class="hero-copy">
-            <span class="step-tag">Step 1 · Getting started &amp; shortcuts</span>
             <h1>Vertical tab trees with fast keyboard control.</h1>
             <p class="hero-lead">
               Organize open tabs into nested branches and workspaces, jump anywhere with Quick
@@ -253,12 +288,27 @@ onUnmounted(() => {
             <button
               type="button"
               class="more-keys-btn"
+              :aria-expanded="showMoreShortcuts"
               @click="showMoreShortcuts = !showMoreShortcuts"
             >
               <span>{{
                 showMoreShortcuts ? 'Hide optional shortcuts' : 'Show 3 optional power shortcuts'
               }}</span>
-              <span>{{ showMoreShortcuts ? '▴' : '▾' }}</span>
+              <svg
+                class="more-keys-chev"
+                :class="{ open: showMoreShortcuts }"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="m4 6 4 4 4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
             </button>
 
             <div v-if="showMoreShortcuts" class="optional-keys">
@@ -280,7 +330,6 @@ onUnmounted(() => {
       <section id="step-style" class="step-section">
         <div class="section-head">
           <div>
-            <span class="step-tag">Step 2 · Instant personalization</span>
             <h2>Dial in your look and density</h2>
             <p class="hint">
               Changes apply live across VBerry and save automatically — you can fine-tune every
@@ -290,13 +339,15 @@ onUnmounted(() => {
           <span v-if="savedNotice" class="toast-pill" role="status">{{ savedNotice }}</span>
         </div>
 
-        <div class="theme-grid">
+        <div class="theme-grid" role="radiogroup" aria-label="Quick theme">
           <button
             v-for="t in QUICK_THEMES"
             :key="t.id"
             type="button"
+            role="radio"
             class="theme-card"
             :class="{ selected: settings.theme === t.id }"
+            :aria-checked="settings.theme === t.id"
             @click="applyQuickSetting('theme', t.id, `${t.name} applied`)"
           >
             <div v-if="t.split && t.light && t.dark" class="swatch-split">
@@ -328,19 +379,23 @@ onUnmounted(() => {
               <strong>Row density</strong>
               <p>Comfortable gives breathing room; compact fits more tabs on screen.</p>
             </div>
-            <div class="seg-group">
+            <div class="seg-group" role="radiogroup" aria-label="Row density">
               <button
                 type="button"
+                role="radio"
                 class="seg-btn"
                 :class="{ active: settings.density === 'comfortable' }"
+                :aria-checked="settings.density === 'comfortable'"
                 @click="applyQuickSetting('density', 'comfortable', 'Comfortable density')"
               >
                 Comfortable
               </button>
               <button
                 type="button"
+                role="radio"
                 class="seg-btn"
                 :class="{ active: settings.density === 'compact' }"
+                :aria-checked="settings.density === 'compact'"
                 @click="applyQuickSetting('density', 'compact', 'Compact density')"
               >
                 Compact
@@ -373,7 +428,6 @@ onUnmounted(() => {
       <section id="step-browser" class="step-section">
         <div class="section-head">
           <div>
-            <span class="step-tag">Step 3 · Browser integration</span>
             <h2>Pin VBerry where your hand expects it</h2>
             <p class="hint">
               Pin the VBerry icon to your toolbar for one-click Quick Search and instant Side Panel
@@ -404,7 +458,6 @@ onUnmounted(() => {
       <section id="step-vivaldi" class="step-section">
         <div class="section-head">
           <div>
-            <span class="step-tag">For Vivaldi users</span>
             <h2>Vivaldi themes &amp; CSS hacks</h2>
             <p class="hint">
               Pair VBerry with matching native Vivaldi themes and optional edge-to-edge UI mods from
@@ -580,10 +633,29 @@ onUnmounted(() => {
 }
 
 .step-pill:hover {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
   border-color: var(--border);
   color: var(--text);
+}
+
+.step-pill.active {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
+  color: var(--accent);
   box-shadow: var(--raise-shadow);
+}
+
+.step-pill.active .step-num {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.step-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--border);
 }
 
 .step-num {
@@ -643,25 +715,14 @@ onUnmounted(() => {
   min-width: 260px;
 }
 
-.step-tag {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 3px 9px;
-  border-radius: var(--r-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
 .hero-copy h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(22px, 3vw, 28px);
   font-weight: 750;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .hero-lead {
@@ -695,7 +756,7 @@ onUnmounted(() => {
 }
 
 .section-head h2 {
-  margin: 6px 0 0;
+  margin: 0;
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 700;
@@ -722,8 +783,8 @@ onUnmounted(() => {
 
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 11px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .theme-card {
@@ -750,8 +811,9 @@ onUnmounted(() => {
 }
 
 .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft), var(--raise-shadow-hover);
+  padding: 9px;
+  border: 2px solid var(--accent);
+  box-shadow: var(--raise-shadow-hover);
 }
 
 .swatch-split,
@@ -901,11 +963,23 @@ onUnmounted(() => {
   width: 100%;
   padding: 6px 4px;
   border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--accent);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.more-keys-chev {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-snap);
+}
+
+.more-keys-chev.open {
+  transform: rotate(180deg);
 }
 
 .optional-keys {
@@ -1077,6 +1151,17 @@ onUnmounted(() => {
   box-shadow: var(--press-shadow);
 }
 
+.step-pill:focus-visible,
+.theme-card:focus-visible,
+.seg-btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.more-keys-btn:focus-visible,
+.extra-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 760px) {
   .hero-card {
     padding: 20px;
@@ -1084,6 +1169,16 @@ onUnmounted(() => {
 
   .step-nav {
     display: none;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .theme-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

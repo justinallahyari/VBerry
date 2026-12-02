@@ -113,7 +113,12 @@ async function exportData() {
         <div class="row-actions">
           <label class="file-btn">
             Choose JSON file…
-            <input type="file" accept=".json,application/json" hidden @change="onFileSelected" />
+            <input
+              type="file"
+              accept=".json,application/json"
+              class="sr-only-input"
+              @change="onFileSelected"
+            />
           </label>
           <button type="button" class="btn-secondary" @click="exportData">
             Export VBerry backup
@@ -187,6 +192,23 @@ async function exportData() {
     border-color var(--dur-fast) var(--ease-snap),
     background-color var(--dur-fast) var(--ease-snap),
     box-shadow var(--dur-fast) var(--ease-snap);
+}
+
+.file-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .drop-zone.active {

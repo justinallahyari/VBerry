@@ -23,7 +23,7 @@ describe('Theme Engine', () => {
     expect(resolveEffectiveThemeId('unknown', false)).toBe('light')
   })
 
-  it('picks readable foreground contrast for dark vs bright theme accents', () => {
+  it('picks readable WCAG AA foreground contrast for every built-in preset and custom accent', () => {
     const darkBtn = computeAccentTokens({
       ...THEME_PRESETS.light,
       defaultAccent: '#1e3a8a',
@@ -35,6 +35,11 @@ describe('Theme Engine', () => {
       defaultAccent: '#fde047',
     })
     expect(brightBtn.accentText).toBe('#14161d')
+
+    // Dark-mode sky cobalt & iris accents must select dark ink for WCAG AA readability
+    expect(computeAccentTokens(THEME_PRESETS.dark).accentText).toBe('#14161d')
+    expect(computeAccentTokens(THEME_PRESETS.tokyo).accentText).toBe('#14161d')
+    expect(computeAccentTokens(THEME_PRESETS.light).accentText).toBe('#ffffff')
   })
 
   it('applies surface and accent CSS variables across all 12 built-in presets onto root element', () => {

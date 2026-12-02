@@ -28,8 +28,21 @@ const MAX_DELETED_SNAPSHOT_IDS = 150
  * Unwrap Vue reactive Proxies into plain JSON-safe values before writing to chrome.storage
  * (Chromium's extension storage serializer can turn Proxy(Array) into a plain `{}` object).
  */
-function toPlain<T>(value: T): T {
+export function toPlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value))
+}
+
+export function resolveBarPositions(
+  settings: Pick<Settings, 'combinePanelsAndGroups' | 'panelButtonsPosition' | 'groupsBarPosition'>
+): {
+  dockPos: Settings['panelButtonsPosition']
+  groupsPos: Settings['groupsBarPosition']
+} {
+  const pos = settings.panelButtonsPosition
+  const dockPos =
+    settings.combinePanelsAndGroups && (pos === 'left' || pos === 'right') ? 'top' : pos
+  const groupsPos = settings.combinePanelsAndGroups ? dockPos : settings.groupsBarPosition
+  return { dockPos, groupsPos }
 }
 
 export function toArray<T>(value: unknown): T[] {
@@ -300,28 +313,30 @@ export function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
   return next
 }
 
-export async function updateTreeMeta(
-  updater: (meta: TabTreeMap) => TabTreeMap | null
-): Promise<TabTreeMap> {
+function updateSessionRecord<T extends Record<number, unknown>>(
+  load: () => Promise<T>,
+  save: (val: T) => Promise<void>,
+  updater: (current: T) => T | null
+): Promise<T> {
   return withSessionLock(async () => {
-    const current = await loadTreeMeta()
+    const current = await load()
     const next = updater({ ...current })
     if (next === null) return current
-    await saveTreeMeta(next)
+    await save(next)
     return next
   })
 }
 
-export async function updateVirtualGroupMap(
+export function updateTreeMeta(
+  updater: (meta: TabTreeMap) => TabTreeMap | null
+): Promise<TabTreeMap> {
+  return updateSessionRecord(loadTreeMeta, saveTreeMeta, updater)
+}
+
+export function updateVirtualGroupMap(
   updater: (map: Record<number, string>) => Record<number, string> | null
 ): Promise<Record<number, string>> {
-  return withSessionLock(async () => {
-    const current = await loadVirtualGroupMap()
-    const next = updater({ ...current })
-    if (next === null) return current
-    await saveVirtualGroupMap(next)
-    return next
-  })
+  return updateSessionRecord(loadVirtualGroupMap, saveVirtualGroupMap, updater)
 }
 
 /**
@@ -369,42 +384,41 @@ export async function remapReplacedTabIds(remaps: Map<number, number>): Promise<
   })
 }
 
-export async function loadTreeMeta(): Promise<TabTreeMap> {
+async function loadSessionRecord<T>(key: string): Promise<T> {
   try {
-    const res = await chrome.storage.session.get(STORAGE_KEYS.treeMeta)
-    return (res[STORAGE_KEYS.treeMeta] as TabTreeMap) ?? {}
+    const res = await chrome.storage.session.get(key)
+    return (res[key] as T) ?? ({} as T)
   } catch {
-    return {}
+    return {} as T
   }
 }
 
-export async function saveTreeMeta(meta: TabTreeMap): Promise<void> {
+async function saveSessionRecord(key: string, value: unknown): Promise<void> {
   try {
-    await chrome.storage.session.set({ [STORAGE_KEYS.treeMeta]: toPlain(meta) })
+    await chrome.storage.session.set({ [key]: toPlain(value) })
   } catch {
     // Ignore if session storage is temporarily unavailable
   }
+}
+
+export function loadTreeMeta(): Promise<TabTreeMap> {
+  return loadSessionRecord<TabTreeMap>(STORAGE_KEYS.treeMeta)
+}
+
+export function saveTreeMeta(meta: TabTreeMap): Promise<void> {
+  return saveSessionRecord(STORAGE_KEYS.treeMeta, meta)
 }
 
 /**
  * Fallback tabId -> savedPanelId map used on browsers like Vivaldi where
  * Chrome's native `chrome.tabGroups` API is unavailable or unsupported.
  */
-export async function loadVirtualGroupMap(): Promise<Record<number, string>> {
-  try {
-    const res = await chrome.storage.session.get(STORAGE_KEYS.virtualGroups)
-    return (res[STORAGE_KEYS.virtualGroups] as Record<number, string>) ?? {}
-  } catch {
-    return {}
-  }
+export function loadVirtualGroupMap(): Promise<Record<number, string>> {
+  return loadSessionRecord<Record<number, string>>(STORAGE_KEYS.virtualGroups)
 }
 
-export async function saveVirtualGroupMap(map: Record<number, string>): Promise<void> {
-  try {
-    await chrome.storage.session.set({ [STORAGE_KEYS.virtualGroups]: toPlain(map) })
-  } catch {
-    // Ignore if session storage is temporarily unavailable
-  }
+export function saveVirtualGroupMap(map: Record<number, string>): Promise<void> {
+  return saveSessionRecord(STORAGE_KEYS.virtualGroups, map)
 }
 
 /**

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { recordRecentBookmark } from '@/shared/storage'
+import { recordRecentBookmark, resolveBarPositions } from '@/shared/storage'
 import { getTabFaviconUrl } from '@/shared/format'
 import { rankSearchItems } from '@/shared/search'
 import { buildTabTree } from '@/shared/tree'
@@ -15,6 +15,7 @@ import HistoryView from './components/HistoryView.vue'
 import SnapshotsView from './components/SnapshotsView.vue'
 import GroupModal from './components/GroupModal.vue'
 import BookmarkModal from './components/BookmarkModal.vue'
+import SiteFavicon from './components/SiteFavicon.vue'
 import SidePanelMenus, {
   type GroupMenuPayload,
   type GroupMenuState,
@@ -36,6 +37,7 @@ const isPopup = props.mode === 'popup'
 const searchQuery = ref('')
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const searchCursor = ref<number>(-1)
+const viewSearchCount = ref<number>(0)
 const selectedIds = ref<Set<number>>(new Set())
 const lastClickedId = ref<number | null>(null)
 const dragOverPanelKey = ref<string | null>(null)
@@ -232,24 +234,13 @@ const isTabView = computed(() => {
   return kind === 'ungrouped' || kind === 'group' || kind === 'saved'
 })
 
-const effectiveDockPos = computed<'top' | 'bottom' | 'left' | 'right'>(() => {
-  const pos = settings.value.panelButtonsPosition
-  if (settings.value.combinePanelsAndGroups && (pos === 'left' || pos === 'right')) {
-    return 'top'
-  }
-  return pos
-})
-
-const effectiveGroupsPos = computed<'top' | 'bottom' | 'left' | 'right'>(() => {
-  if (settings.value.combinePanelsAndGroups) {
-    return effectiveDockPos.value
-  }
-  return settings.value.groupsBarPosition
-})
+const barPositions = computed(() => resolveBarPositions(settings.value))
+const effectiveDockPos = computed(() => barPositions.value.dockPos)
+const effectiveGroupsPos = computed(() => barPositions.value.groupsPos)
 
 const filterMatchCount = computed<number | null>(() => {
-  if (!searchQuery.value.trim() || !isTabView.value) return null
-  return visibleTabNodes.value.length
+  if (!searchQuery.value.trim() || activeView.value.kind === 'snapshots') return null
+  return isTabView.value ? visibleTabNodes.value.length : viewSearchCount.value
 })
 
 const highlightedTabId = computed<number | null>(() => {
@@ -269,9 +260,9 @@ const searchPlaceholder = computed(() => {
     if (settings.value.unifiedSearchHistory) parts.push('history')
     return parts.length ? `Jump to ${parts.join(', ')}…` : 'Search…'
   }
-  if (kind === 'bookmarks') return 'Filter saved bookmarks…'
-  if (kind === 'history') return 'Search browsing history…'
-  return settings.value.searchAllGroups ? 'Filter tabs across all groups…' : 'Filter tabs in group…'
+  if (kind === 'bookmarks') return 'Filter bookmarks…'
+  if (kind === 'history') return 'Search history…'
+  return settings.value.searchAllGroups ? 'Filter all tabs…' : 'Filter group tabs…'
 })
 
 const {
@@ -389,6 +380,12 @@ async function openBookmarkUrl(url: string, background: boolean) {
   await openUrlFromSearchView(url, background)
 }
 
+async function focusAndActivateTab(tabId: number) {
+  win.markTabActive(tabId)
+  await chrome.tabs.update(tabId, { active: true }).catch(() => {})
+  if (isPopup) window.close()
+}
+
 async function activateSearchSelection() {
   const count = getSearchableCount()
   if (count <= 0) return
@@ -405,11 +402,7 @@ async function activateSearchSelection() {
     const activated = unifiedSearchViewRef.value?.activateIndex(idx)
     if (!activated) return
     clearAfter()
-    if (activated.kind === 'tab') {
-      win.markTabActive(activated.tabId)
-      await chrome.tabs.update(activated.tabId, { active: true }).catch(() => {})
-      if (isPopup) window.close()
-    }
+    if (activated.kind === 'tab') await focusAndActivateTab(activated.tabId)
     return
   }
 
@@ -427,9 +420,7 @@ async function activateSearchSelection() {
     const node = visibleTabNodes.value[idx]
     if (node) {
       clearAfter()
-      win.markTabActive(node.id)
-      await chrome.tabs.update(node.id, { active: true }).catch(() => {})
-      if (isPopup) window.close()
+      await focusAndActivateTab(node.id)
     }
   }
 }
@@ -484,6 +475,20 @@ async function openTabContextMenu(tab: chrome.tabs.Tab, e: MouseEvent) {
   const otherWindows = await listOtherOpenWindows(Boolean(tab.incognito))
   if (seq !== tabMenuSeq) return
   tabMenu.value = { tab, targetTabs, otherWindows, x, y }
+}
+
+async function openSelectionBatchMenu(e: MouseEvent) {
+  const firstSelected = activeTabList.value.find(n => selectedIds.value.has(n.id))?.tab
+  if (!firstSelected) return
+  closeMenus()
+  const seq = tabMenuSeq
+  const targetTabs = resolveContextTargetTabs(firstSelected)
+  const rect = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+  const x = rect ? rect.left : e.clientX
+  const y = rect ? rect.bottom + 4 : e.clientY
+  const otherWindows = await listOtherOpenWindows(Boolean(firstSelected.incognito))
+  if (seq !== tabMenuSeq) return
+  tabMenu.value = { tab: firstSelected, targetTabs, otherWindows, x, y }
 }
 
 function openGroupContextMenu(menu: GroupMenuPayload, e: MouseEvent) {
@@ -541,6 +546,17 @@ function triggerChecklistSnapshot() {
   selectView({ kind: 'snapshots' })
   markOnboardingStep('snapshot')
 }
+
+const onboardingStepItems: ReadonlyArray<{
+  key: keyof OnboardingProgress['steps']
+  label: string
+  action: () => void
+}> = [
+  { key: 'group', label: 'Create a tab group workspace', action: triggerChecklistGroup },
+  { key: 'search', label: 'Try Quick Search or filter tabs', action: triggerChecklistSearch },
+  { key: 'snapshot', label: 'Save a workspace snapshot', action: triggerChecklistSnapshot },
+  { key: 'welcome', label: 'Set shortcuts in Setup Guide', action: openWelcomeGuide },
+]
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
@@ -653,6 +669,7 @@ onUnmounted(() => {
               active: activeView.kind === 'ungrouped',
               'drag-over': dragOverPanelKey === 'ungrouped',
             }"
+            :aria-current="activeView.kind === 'ungrouped' ? 'page' : undefined"
             style="--pill-color: var(--accent)"
             title="Ungrouped Tabs (Right-click for panel actions, drop tabs here to ungroup)"
             @click="selectView({ kind: 'ungrouped' })"
@@ -675,6 +692,9 @@ onUnmounted(() => {
               active: activeView.kind === 'group' && activeView.groupId === g.id,
               'drag-over': dragOverPanelKey === `g_${g.id}`,
             }"
+            :aria-current="
+              activeView.kind === 'group' && activeView.groupId === g.id ? 'page' : undefined
+            "
             :style="{ '--pill-color': `var(--grp-${g.color})` }"
             :title="`${g.title || 'Group'} (Right-click for group actions, drop tabs here to move)`"
             @click="selectView({ kind: 'group', groupId: g.id })"
@@ -700,6 +720,9 @@ onUnmounted(() => {
               'saved-empty': (tabsBySavedId.get(sp.id)?.length ?? 0) === 0,
               'drag-over': dragOverPanelKey === `s_${sp.id}`,
             }"
+            :aria-current="
+              activeView.kind === 'saved' && activeView.savedId === sp.id ? 'page' : undefined
+            "
             :style="{ '--pill-color': `var(--grp-${sp.color})` }"
             :title="`${sp.title} (Right-click for group actions, drop tabs here to move)`"
             @click="selectView({ kind: 'saved', savedId: sp.id })"
@@ -762,13 +785,15 @@ onUnmounted(() => {
             v-model="searchQuery"
             v-autofocus="isPopup"
             class="search-input"
+            :class="{ 'has-count': filterMatchCount !== null }"
             type="search"
             name="searchText"
             autocomplete="off"
             :placeholder="searchPlaceholder"
+            :aria-label="searchPlaceholder"
             @keydown="onSearchKeyDown"
           />
-          <span v-if="filterMatchCount !== null" class="match-pill">
+          <span v-if="filterMatchCount !== null" class="match-pill" aria-live="polite">
             {{ filterMatchCount }}
           </span>
           <button
@@ -802,7 +827,12 @@ onUnmounted(() => {
         aria-label="Getting started checklist"
       >
         <div class="ob-head">
-          <button type="button" class="ob-toggle" @click="toggleOnboardingExpanded">
+          <button
+            type="button"
+            class="ob-toggle"
+            :aria-expanded="onboarding.expanded"
+            @click="toggleOnboardingExpanded"
+          >
             <span class="ob-icon" :class="{ done: onboardingCompletedCount === 4 }">
               <svg v-if="onboardingCompletedCount === 4" viewBox="0 0 16 16" aria-hidden="true">
                 <path
@@ -820,7 +850,7 @@ onUnmounted(() => {
               </svg>
             </span>
             <span class="ob-title">
-              {{ onboardingCompletedCount === 4 ? 'You’re all set up' : 'Quick start' }}
+              {{ onboardingCompletedCount === 4 ? 'All set up' : 'Quick start' }}
             </span>
             <span class="ob-count">{{ onboardingCompletedCount }}/4</span>
             <svg
@@ -842,29 +872,33 @@ onUnmounted(() => {
           <button
             type="button"
             class="ob-dismiss"
+            :class="{ complete: onboardingCompletedCount === 4 }"
             title="Hide quick-start checklist"
             @click="dismissOnboarding"
           >
-            Hide
+            {{ onboardingCompletedCount === 4 ? 'Done' : 'Hide' }}
           </button>
         </div>
 
         <div class="ob-progress" aria-hidden="true">
           <span
             class="ob-progress-fill"
+            :class="{ done: onboardingCompletedCount === 4 }"
             :style="{ width: `${(onboardingCompletedCount / 4) * 100}%` }"
           />
         </div>
 
         <div v-if="onboarding.expanded" class="ob-steps">
           <button
+            v-for="item in onboardingStepItems"
+            :key="item.key"
             type="button"
             class="ob-step"
-            :class="{ done: onboarding.steps.group }"
-            @click="triggerChecklistGroup"
+            :class="{ done: onboarding.steps[item.key] }"
+            @click="item.action()"
           >
             <span class="ob-check">
-              <svg v-if="onboarding.steps.group" viewBox="0 0 12 12" aria-hidden="true">
+              <svg v-if="onboarding.steps[item.key]" viewBox="0 0 12 12" aria-hidden="true">
                 <path
                   d="m2.5 6.2 2.3 2.3 4.7-5"
                   fill="none"
@@ -875,79 +909,25 @@ onUnmounted(() => {
                 />
               </svg>
             </span>
-            <span class="ob-step-text">Create a tab group workspace</span>
-          </button>
-
-          <button
-            type="button"
-            class="ob-step"
-            :class="{ done: onboarding.steps.search }"
-            @click="triggerChecklistSearch"
-          >
-            <span class="ob-check">
-              <svg v-if="onboarding.steps.search" viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="m2.5 6.2 2.3 2.3 4.7-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </span>
-            <span class="ob-step-text">Try Quick Search or filter tabs</span>
-          </button>
-
-          <button
-            type="button"
-            class="ob-step"
-            :class="{ done: onboarding.steps.snapshot }"
-            @click="triggerChecklistSnapshot"
-          >
-            <span class="ob-check">
-              <svg v-if="onboarding.steps.snapshot" viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="m2.5 6.2 2.3 2.3 4.7-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </span>
-            <span class="ob-step-text">Save a workspace snapshot</span>
-          </button>
-
-          <button
-            type="button"
-            class="ob-step"
-            :class="{ done: onboarding.steps.welcome }"
-            @click="openWelcomeGuide"
-          >
-            <span class="ob-check">
-              <svg v-if="onboarding.steps.welcome" viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="m2.5 6.2 2.3 2.3 4.7-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </span>
-            <span class="ob-step-text">Set shortcuts in Welcome Guide</span>
+            <span class="ob-step-text">{{ item.label }}</span>
           </button>
         </div>
       </section>
 
       <!-- Multi-selection Kinetic Action Bar -->
-      <div v-if="selectedIds.size > 1 && isTabView" class="selection-bar">
-        <span class="sel-count">{{ selectedIds.size }} tabs selected</span>
-        <span class="sel-hint">Right-click for batch actions</span>
-        <button type="button" class="sel-clear" @click="clearSelection">Clear</button>
+      <div v-if="selectedIds.size > 1 && isTabView" class="selection-bar" role="region" aria-label="Selected tab actions">
+        <span class="sel-count">{{ selectedIds.size }} selected</span>
+        <div class="sel-actions">
+          <button
+            type="button"
+            class="sel-action"
+            aria-haspopup="menu"
+            @click.stop="openSelectionBatchMenu($event)"
+          >
+            Actions
+          </button>
+          <button type="button" class="sel-clear" @click="clearSelection">Clear</button>
+        </div>
       </div>
 
       <!-- Pinned Tabs Tray -->
@@ -959,26 +939,15 @@ onUnmounted(() => {
           class="pinned-tile"
           :class="{ active: pt.id === activeTabId, discarded: pt.discarded, audible: pt.audible }"
           :title="pt.title || pt.url"
+          :aria-label="pt.title || pt.url || 'Pinned tab'"
+          :aria-current="pt.id === activeTabId ? 'page' : undefined"
           @mousedown.left="pt.id !== undefined && activateTab(pt.id, $event)"
           @keydown.enter.prevent="pt.id !== undefined && activateTab(pt.id)"
           @keydown.space.prevent="pt.id !== undefined && activateTab(pt.id)"
           @auxclick.middle.prevent="pt.id !== undefined && closeTab(pt.id)"
           @contextmenu.prevent="openTabContextMenu(pt, $event)"
         >
-          <img v-if="getTabFaviconUrl(pt)" :src="getTabFaviconUrl(pt)" alt="" />
-          <svg v-else class="pinned-fallback" viewBox="0 0 16 16" aria-hidden="true">
-            <rect
-              x="2.5"
-              y="2.5"
-              width="11"
-              height="11"
-              rx="2.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-            />
-            <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-          </svg>
+          <SiteFavicon class="pinned-fav" :src="getTabFaviconUrl(pt)" />
           <span
             v-if="pt.audible && !pt.mutedInfo?.muted"
             class="pinned-audio"
@@ -1008,6 +977,7 @@ onUnmounted(() => {
             (node, e) => openItemContextMenu({ kind: 'bookmark', node, fromSearch: false }, e)
           "
           @history-context-menu="(item, e) => openItemContextMenu({ kind: 'history', item }, e)"
+          @result-count="c => (viewSearchCount = c)"
         />
         <BookmarksView
           v-else-if="activeView.kind === 'bookmarks'"
@@ -1028,6 +998,7 @@ onUnmounted(() => {
           @add-folder="parentId => openAddFolderModal(parentId)"
           @bookmark-active-tab="parentId => bookmarkActiveTabInFolder(parentId)"
           @edit-bookmark="node => openEditBookmarkModal(node)"
+          @result-count="c => (viewSearchCount = c)"
         />
         <HistoryView
           v-else-if="activeView.kind === 'history'"
@@ -1038,6 +1009,7 @@ onUnmounted(() => {
           @open-url="(url, bg) => openUrlFromSearchView(url, bg)"
           @context-menu="(item, e) => openItemContextMenu({ kind: 'history', item }, e)"
           @session-context-menu="(session, e) => openItemContextMenu({ kind: 'session', session }, e)"
+          @result-count="c => (viewSearchCount = c)"
         />
         <SnapshotsView
           v-else-if="activeView.kind === 'snapshots'"
@@ -1074,8 +1046,9 @@ onUnmounted(() => {
             type="button"
             class="dock-btn"
             :class="{ active: activeView.kind === 'search' }"
-            :aria-pressed="activeView.kind === 'search'"
+            :aria-current="activeView.kind === 'search' ? 'page' : undefined"
             title="Unified Search"
+            aria-label="Unified Search"
             @click="selectView({ kind: 'search' })"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -1095,8 +1068,9 @@ onUnmounted(() => {
             type="button"
             class="dock-btn"
             :class="{ active: activeView.kind === 'bookmarks' }"
-            :aria-pressed="activeView.kind === 'bookmarks'"
+            :aria-current="activeView.kind === 'bookmarks' ? 'page' : undefined"
             title="Bookmarks"
+            aria-label="Bookmarks"
             @click="selectView({ kind: 'bookmarks' })"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -1115,8 +1089,9 @@ onUnmounted(() => {
             type="button"
             class="dock-btn"
             :class="{ active: activeView.kind === 'history' }"
-            :aria-pressed="activeView.kind === 'history'"
+            :aria-current="activeView.kind === 'history' ? 'page' : undefined"
             title="History & Recently Closed"
+            aria-label="History"
             @click="selectView({ kind: 'history' })"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -1137,8 +1112,9 @@ onUnmounted(() => {
             type="button"
             class="dock-btn"
             :class="{ active: activeView.kind === 'snapshots' }"
-            :aria-pressed="activeView.kind === 'snapshots'"
+            :aria-current="activeView.kind === 'snapshots' ? 'page' : undefined"
             title="Snapshots"
+            aria-label="Snapshots"
             @click="selectView({ kind: 'snapshots' })"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -1169,8 +1145,8 @@ onUnmounted(() => {
           <button
             type="button"
             class="dock-btn dock-util"
-            title="VBerry Settings & Sidebery Import"
-            aria-label="Open settings"
+            title="VBerry Preferences & Sidebery Import"
+            aria-label="Open preferences"
             @click="openOptions"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -1483,6 +1459,10 @@ onUnmounted(() => {
     box-shadow var(--dur-fast) var(--ease-snap);
 }
 
+.search-input.has-count {
+  padding-right: 60px;
+}
+
 .search-input::placeholder {
   color: var(--text-muted);
 }
@@ -1561,15 +1541,15 @@ onUnmounted(() => {
 /* Tactile Quick-Start Onboarding Checklist */
 .onboarding-card {
   grid-area: onboarding;
-  margin: 7px 8px 2px;
-  padding: 9px 10px;
+  margin: 6px 8px 2px;
+  padding: 7px 9px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--raise-shadow);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   animation: vb-slide-down var(--dur-fast) var(--ease-out);
 }
 
@@ -1667,8 +1647,15 @@ onUnmounted(() => {
   color: var(--text);
 }
 
+.ob-dismiss.complete {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  color: var(--success);
+  font-weight: 600;
+}
+
 .ob-progress {
-  height: 5px;
+  height: 4px;
   border-radius: var(--r-pill);
   background: var(--bg-subtle);
   box-shadow: var(--well-shadow);
@@ -1679,14 +1666,18 @@ onUnmounted(() => {
   display: block;
   height: 100%;
   border-radius: var(--r-pill);
-  background: linear-gradient(90deg, var(--accent), var(--success));
-  transition: width 240ms var(--ease-out);
+  background: var(--accent);
+  transition: width 240ms var(--ease-out), background-color 200ms ease;
+}
+
+.ob-progress-fill.done {
+  background: var(--success);
 }
 
 .ob-steps {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   animation: vb-slide-down var(--dur-fast) var(--ease-out);
 }
 
@@ -1695,7 +1686,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 4.5px 6px;
+  padding: 3.5px 6px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -1739,7 +1730,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
+  color: var(--success-text);
   transition:
     background-color var(--dur-fast) var(--ease-snap),
     border-color var(--dur-fast) var(--ease-snap);
@@ -1762,8 +1753,9 @@ onUnmounted(() => {
   grid-area: selection;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
   background: var(--bg-selected);
   font-size: 11.5px;
@@ -1773,20 +1765,20 @@ onUnmounted(() => {
 .sel-count {
   font-weight: 650;
   color: var(--accent);
-}
-
-.sel-hint {
-  flex: 1;
-  color: var(--text-muted);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.sel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sel-action,
 .sel-clear {
-  padding: 2px 8px;
-  border-radius: 5px;
+  padding: 2.5px 9px;
+  border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--raise-shadow);
@@ -1794,9 +1786,28 @@ onUnmounted(() => {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform var(--dur-instant) var(--ease-snap);
+  transition:
+    background-color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap),
+    transform var(--dur-instant) var(--ease-snap);
 }
 
+.sel-action {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-text);
+  box-shadow: var(--accent-key-shadow);
+}
+
+.sel-action:hover {
+  background: var(--accent-hover);
+}
+
+.sel-clear:hover {
+  background: var(--bg-hover);
+}
+
+.sel-action:active,
 .sel-clear:active {
   transform: translateY(1px);
   box-shadow: var(--press-shadow);
@@ -1983,8 +1994,10 @@ onUnmounted(() => {
 .add-group-slot:focus-visible,
 .dock-btn:focus-visible,
 .pinned-tile:focus-visible,
+.sel-action:focus-visible,
 .sel-clear:focus-visible,
 .ob-toggle:focus-visible,
+.ob-dismiss:focus-visible,
 .ob-step:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -1994,11 +2007,11 @@ onUnmounted(() => {
    CONFIGURABLE LAYOUT MODES
    Orthogonal 6-column x 10-row grid:
    Cols: 1=left-dock | 2=left-groups | 3=center-main | 4=center-combined-dock | 5=right-groups | 6=right-dock
-   Rows: 1=top-dock/combined | 2=top-groups | 3=top-search | 4=onboarding | 5=selection | 6=pinned | 7=body | 8=bottom-search | 9=bottom-groups | 10=bottom-dock/combined
+   Rows: 1=top-dock/combined | 2=top-groups | 3=top-search | 4=pinned | 5=selection | 6=onboarding | 7=body | 8=bottom-search | 9=bottom-groups | 10=bottom-dock/combined
    ============================================================================ */
 
-/* Center content stack */
-.shell:not(.is-popup) .onboarding-card {
+/* Center content stack — pinned tabs anchor above transient onboarding/selection banners */
+.shell:not(.is-popup) .pinned-strip {
   grid-column: 3 / 5;
   grid-row: 4;
 }
@@ -2008,7 +2021,7 @@ onUnmounted(() => {
   grid-row: 5;
 }
 
-.shell:not(.is-popup) .pinned-strip {
+.shell:not(.is-popup) .onboarding-card {
   grid-column: 3 / 5;
   grid-row: 6;
 }
@@ -2304,10 +2317,6 @@ onUnmounted(() => {
     padding: 5px 6px;
     gap: 4px;
   }
-
-  .sel-hint {
-    display: none;
-  }
 }
 
 /* Standard & wider horizontal uncombined docks (>= 310px) when tall enough: crisp non-clipping micro-labels */
@@ -2369,6 +2378,10 @@ onUnmounted(() => {
   font-size: 13.5px;
   border-radius: 9px;
   background: var(--surface);
+}
+
+.shell.is-popup .search-input.has-count {
+  padding-right: 72px;
 }
 
 .shell.is-popup .search-clear {

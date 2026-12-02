@@ -110,6 +110,7 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
         <input
           v-model="newPanelTitle"
           placeholder="Group name (e.g. Work, Docs, Shopping)"
+          aria-label="New group name"
           class="text-input"
         />
         <div class="swatch-well" role="radiogroup" aria-label="New group color">
@@ -117,10 +118,13 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
             v-for="c in CHROME_GROUP_COLORS"
             :key="c"
             type="button"
+            role="radio"
             class="mini-swatch"
             :class="{ selected: newPanelColor === c }"
             :style="{ background: `var(--grp-${c})` }"
             :title="colorLabel(c)"
+            :aria-label="colorLabel(c)"
+            :aria-checked="newPanelColor === c"
             @click="newPanelColor = c"
           />
         </div>
@@ -177,8 +181,22 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
           <div v-if="panel.moveRules.length" class="rule-chips">
             <div v-for="r in panel.moveRules" :key="r.id" class="rule-chip">
               <code>{{ r.pattern }}</code>
-              <button type="button" title="Remove rule" @click="removeMoveRule(panel, r.id)">
-                ×
+              <button
+                type="button"
+                class="rule-remove"
+                title="Remove rule"
+                :aria-label="`Remove rule ${r.pattern}`"
+                @click="removeMoveRule(panel, r.id)"
+              >
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="m3 3 6 6m0-6-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                  />
+                </svg>
               </button>
             </div>
           </div>
@@ -186,6 +204,7 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
             <input
               v-model="newRulePatterns[panel.id]"
               class="rule-input"
+              :aria-label="`Add auto-sort rule for ${panel.title}`"
               placeholder="Domain or regex rule (e.g. github.com or /linear\.app/i)"
             />
             <button type="submit" class="btn-secondary">Add rule</button>
@@ -245,6 +264,14 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
 
 .mini-swatch.selected {
   outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.mini-swatch:focus-visible,
+.starter-chip:focus-visible,
+.example-btn:focus-visible,
+.rule-remove:focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -328,8 +355,7 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
 .panel-card {
   --panel-color: var(--accent);
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--panel-color) 45%, var(--border-strong));
-  border-left: 4px solid var(--panel-color);
+  border: 1px solid color-mix(in srgb, var(--panel-color) 48%, var(--border-strong));
   border-radius: 11px;
   padding: 13px 15px;
   background: var(--bg);
@@ -389,17 +415,26 @@ async function removeMoveRule(panel: SavedPanel, ruleId: string) {
   font-size: 11.5px;
 }
 
-.rule-chip button {
+.rule-remove {
   border: none;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 0 2px;
-  font-size: 14px;
-  line-height: 1;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.rule-chip button:hover {
+.rule-remove svg {
+  width: 10px;
+  height: 10px;
+}
+
+.rule-remove:hover {
   color: var(--danger);
 }
 

@@ -27,22 +27,48 @@ const emit = defineEmits<{
   'update:parentId': [value: string]
 }>()
 
+const dialogRef = ref<HTMLFormElement | null>(null)
 const titleInputRef = ref<HTMLInputElement | null>(null)
 const folderSelectRef = ref<HTMLSelectElement | null>(null)
+let previousFocus: HTMLElement | null = null
 
 watch(
   () => props.modal,
-  async m => {
-    if (!m) return
-    await nextTick()
-    if (m.focusField === 'parent') {
-      folderSelectRef.value?.focus()
-    } else {
-      titleInputRef.value?.focus()
-      titleInputRef.value?.select()
+  async (m, prev) => {
+    if (m && !prev) {
+      previousFocus = document.activeElement as HTMLElement | null
+      await nextTick()
+      if (m.focusField === 'parent') {
+        folderSelectRef.value?.focus()
+      } else {
+        titleInputRef.value?.focus()
+        titleInputRef.value?.select()
+      }
+    } else if (!m && prev) {
+      previousFocus?.focus?.()
+      previousFocus = null
     }
   }
 )
+
+function onDialogKeyDown(e: KeyboardEvent) {
+  if (e.key !== 'Tab' || !dialogRef.value) return
+  const focusables = Array.from(
+    dialogRef.value.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
+    )
+  )
+  if (!focusables.length) return
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
 
 function fillActiveTab() {
   if (!props.activeTab?.url) return
@@ -70,9 +96,18 @@ function folderLabel(f: BookmarkFolderOption): string {
 
 <template>
   <div v-if="props.modal" class="modal-backdrop" @click.self="emit('close')">
-    <form class="modal" @submit.prevent="emit('submit')" @keydown.esc.stop="emit('close')">
+    <form
+      ref="dialogRef"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bookmark-modal-title"
+      @submit.prevent="emit('submit')"
+      @keydown.esc.stop="emit('close')"
+      @keydown="onDialogKeyDown"
+    >
       <div class="modal-head">
-        <div class="modal-title">{{ modalHeading(props.modal.mode) }}</div>
+        <div id="bookmark-modal-title" class="modal-title">{{ modalHeading(props.modal.mode) }}</div>
         <button
           v-if="props.modal.mode === 'add-bookmark' && props.activeTab?.url"
           type="button"
@@ -285,5 +320,12 @@ function folderLabel(f: BookmarkFolderOption): string {
 .btn-primary:active {
   transform: translateY(1px);
   box-shadow: var(--press-shadow);
+}
+
+.fill-btn:focus-visible,
+.btn-ghost:focus-visible,
+.btn-primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 </style>

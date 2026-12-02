@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { SavedPanel } from '@/shared/types'
 import { UNGROUPED_ID } from '@/shared/groups'
 import type { SnapshotContextTarget } from './SnapshotsView.vue'
@@ -59,20 +59,68 @@ async function positionMenu(anchor: { x: number; y: number } | null, elRef: type
   await nextTick()
   const el = elRef.value
   if (!el) return
-  const rect = el.getBoundingClientRect()
-  const pad = 6
-  const maxX = Math.max(pad, window.innerWidth - rect.width - pad)
-  const x = anchor.x + rect.width <= window.innerWidth - pad ? Math.max(pad, anchor.x) : maxX
+  // Measure unscaled offsetWidth/offsetHeight so pop-in transform doesn't under-measure & clip at bottom
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  const pad = 8
+  const maxX = Math.max(pad, window.innerWidth - w - pad)
+  const x = anchor.x + w <= window.innerWidth - pad ? Math.max(pad, anchor.x) : maxX
 
   let y = anchor.y
-  if (anchor.y + rect.height > window.innerHeight - pad) {
-    y =
-      anchor.y - rect.height >= pad
-        ? anchor.y - rect.height
-        : Math.max(pad, window.innerHeight - rect.height - pad)
+  if (anchor.y + h > window.innerHeight - pad) {
+    y = anchor.y - h >= pad ? anchor.y - h : Math.max(pad, window.innerHeight - h - pad)
   }
   pos.value = { x: Math.round(x), y: Math.round(y) }
+  const firstItem = el.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+  firstItem?.focus({ preventScroll: true })
 }
+
+function onMenuKeyDown(e: KeyboardEvent) {
+  const menuEl = e.currentTarget as HTMLElement | null
+  if (!menuEl) return
+  const items = Array.from(menuEl.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
+  if (!items.length) return
+  const idx = items.indexOf(document.activeElement as HTMLButtonElement)
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    items[(idx + 1 + items.length) % items.length]?.focus()
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    items[(idx - 1 + items.length) % items.length]?.focus()
+  } else if (e.key === 'Home') {
+    e.preventDefault()
+    items[0]?.focus()
+  } else if (e.key === 'End') {
+    e.preventDefault()
+    items[items.length - 1]?.focus()
+  } else if (e.key === 'Tab') {
+    e.preventDefault()
+    items[(idx + (e.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
+  }
+}
+
+const groupTargets = computed<
+  Array<{ key: string; label: string; pillColor: string; target: number | SavedPanel }>
+>(() => [
+  { key: 'ungrouped', label: 'Tabs (ungrouped)', pillColor: 'var(--accent)', target: UNGROUPED_ID },
+  ...props.groups.map(g => ({
+    key: `ng_${g.id}`,
+    label: g.title || 'Group',
+    pillColor: `var(--grp-${g.color})`,
+    target: g.id,
+  })),
+  ...props.unmaterializedSavedPanels.map(sp => ({
+    key: `sp_${sp.id}`,
+    label: sp.title,
+    pillColor: `var(--grp-${sp.color})`,
+    target: sp,
+  })),
+])
+
+const tabCount = computed(() => props.tabMenu?.targetTabs.length ?? 0)
+const isMultiTab = computed(() => tabCount.value > 1)
+const tabLabel = (singular: string, plural = `${singular} ${tabCount.value} tabs`) =>
+  isMultiTab.value ? plural : singular
 
 watch(
   () => props.tabMenu,
@@ -95,82 +143,62 @@ watch(
     ref="tabMenuRef"
     class="ctx-menu"
     role="menu"
+    aria-label="Tab actions"
     :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
     @click.stop
+    @keydown="onMenuKeyDown"
   >
-    <template v-if="tabMenu.targetTabs.length > 1">
-      <button type="button" @click="emit('tabAction', 'duplicate')">
-        Duplicate {{ tabMenu.targetTabs.length }} tabs
-      </button>
-      <button type="button" @click="emit('tabAction', 'pin')">
-        {{
-          tabMenu.targetTabs.every(t => t.pinned)
-            ? `Unpin ${tabMenu.targetTabs.length} tabs`
-            : `Pin ${tabMenu.targetTabs.length} tabs`
-        }}
-      </button>
-      <button type="button" @click="emit('tabAction', 'mute')">
-        {{
-          tabMenu.targetTabs.every(t => Boolean(t.mutedInfo?.muted))
-            ? `Unmute ${tabMenu.targetTabs.length} tabs`
-            : `Mute ${tabMenu.targetTabs.length} tabs`
-        }}
-      </button>
-      <button type="button" @click="emit('tabAction', 'discard')">
-        Unload {{ tabMenu.targetTabs.length }} tabs
-      </button>
-      <hr />
-      <button type="button" @click="emit('tabAction', 'indent')">
-        Indent {{ tabMenu.targetTabs.length }} tabs
-      </button>
-      <button type="button" @click="emit('tabAction', 'outdent')">
-        Outdent {{ tabMenu.targetTabs.length }} tabs
-      </button>
-      <hr />
-      <div class="ctx-label">Move {{ tabMenu.targetTabs.length }} tabs to group</div>
-    </template>
-    <template v-else>
-      <button type="button" @click="emit('tabAction', 'new-child')">New child tab</button>
-      <button type="button" @click="emit('tabAction', 'duplicate')">Duplicate tab</button>
-      <button type="button" @click="emit('tabAction', 'pin')">
-        {{ tabMenu.tab.pinned ? 'Unpin tab' : 'Pin tab' }}
-      </button>
-      <button type="button" @click="emit('tabAction', 'mute')">
-        {{ tabMenu.tab.mutedInfo?.muted ? 'Unmute tab' : 'Mute tab' }}
-      </button>
-      <button type="button" @click="emit('tabAction', 'discard')">Unload tab</button>
-      <hr />
-      <button type="button" @click="emit('tabAction', 'indent')">Indent under tab above</button>
-      <button type="button" @click="emit('tabAction', 'outdent')">Outdent one level</button>
-      <hr />
-      <div class="ctx-label">Move to group</div>
-    </template>
-    <button type="button" @click="emit('tabAction', 'move-group', UNGROUPED_ID)">
-      <span class="ctx-group-pill" style="--pill-color: var(--accent)">
-        <span class="ctx-swatch" aria-hidden="true" />
-        Tabs (ungrouped)
-      </span>
-    </button>
     <button
-      v-for="g in groups"
-      :key="`ng_${g.id}`"
+      v-if="!isMultiTab"
       type="button"
-      @click="emit('tabAction', 'move-group', g.id)"
+      role="menuitem"
+      @click="emit('tabAction', 'new-child')"
     >
-      <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${g.color})` }">
-        <span class="ctx-swatch" aria-hidden="true" />
-        {{ g.title || 'Group' }}
-      </span>
+      New child tab
     </button>
+    <button type="button" role="menuitem" @click="emit('tabAction', 'duplicate')">
+      {{ tabLabel('Duplicate tab', `Duplicate ${tabCount} tabs`) }}
+    </button>
+    <button type="button" role="menuitem" @click="emit('tabAction', 'pin')">
+      {{
+        (isMultiTab ? tabMenu.targetTabs.every(t => t.pinned) : tabMenu.tab.pinned)
+          ? tabLabel('Unpin tab', `Unpin ${tabCount} tabs`)
+          : tabLabel('Pin tab', `Pin ${tabCount} tabs`)
+      }}
+    </button>
+    <button type="button" role="menuitem" @click="emit('tabAction', 'mute')">
+      {{
+        (
+          isMultiTab
+            ? tabMenu.targetTabs.every(t => Boolean(t.mutedInfo?.muted))
+            : Boolean(tabMenu.tab.mutedInfo?.muted)
+        )
+          ? tabLabel('Unmute tab', `Unmute ${tabCount} tabs`)
+          : tabLabel('Mute tab', `Mute ${tabCount} tabs`)
+      }}
+    </button>
+    <button type="button" role="menuitem" @click="emit('tabAction', 'discard')">
+      {{ tabLabel('Unload tab', `Unload ${tabCount} tabs`) }}
+    </button>
+    <hr />
+    <button type="button" role="menuitem" @click="emit('tabAction', 'indent')">
+      {{ tabLabel('Indent under tab above', `Indent ${tabCount} tabs`) }}
+    </button>
+    <button type="button" role="menuitem" @click="emit('tabAction', 'outdent')">
+      {{ tabLabel('Outdent one level', `Outdent ${tabCount} tabs`) }}
+    </button>
+    <hr />
+    <div class="ctx-label">{{ tabLabel('Move to group', `Move ${tabCount} tabs to group`) }}</div>
     <button
-      v-for="sp in unmaterializedSavedPanels"
-      :key="`sp_${sp.id}`"
+      v-for="gt in groupTargets"
+      :key="gt.key"
       type="button"
-      @click="emit('tabAction', 'move-group', sp)"
+      role="menuitem"
+      @click="emit('tabAction', 'move-group', gt.target)"
     >
-      <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${sp.color})` }">
+      <span class="ctx-group-pill" :style="{ '--pill-color': gt.pillColor }">
         <span class="ctx-swatch" aria-hidden="true" />
-        {{ sp.title }}
+        {{ gt.label }}
       </span>
     </button>
     <hr />
@@ -186,6 +214,7 @@ watch(
         v-for="w in tabMenu.otherWindows"
         :key="`win_${w.id}`"
         type="button"
+        role="menuitem"
         class="ctx-win-btn"
         :title="`${w.title} (${w.tabCount} ${w.tabCount === 1 ? 'tab' : 'tabs'})`"
         @click="emit('tabAction', 'move-window', w.id)"
@@ -194,7 +223,7 @@ watch(
         <span class="ctx-win-count">{{ w.tabCount }}</span>
       </button>
     </template>
-    <button type="button" @click="emit('tabAction', 'open-private')">
+    <button type="button" role="menuitem" @click="emit('tabAction', 'open-private')">
       {{
         tabMenu.targetTabs.length > 1
           ? `Open ${tabMenu.targetTabs.length} tabs in private window`
@@ -205,12 +234,13 @@ watch(
     <button
       v-if="tabMenu.targetTabs.length <= 1"
       type="button"
+      role="menuitem"
       class="danger"
       @click="emit('tabAction', 'close-branch')"
     >
       Close branch
     </button>
-    <button type="button" class="danger" @click="emit('tabAction', 'close')">
+    <button type="button" role="menuitem" class="danger" @click="emit('tabAction', 'close')">
       {{
         tabMenu.targetTabs.length > 1
           ? `Close ${tabMenu.targetTabs.length} tabs`
@@ -225,49 +255,72 @@ watch(
     ref="groupMenuRef"
     class="ctx-menu"
     role="menu"
+    aria-label="Group actions"
     :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
     @click.stop
+    @keydown="onMenuKeyDown"
   >
-    <button type="button" @click="emit('groupAction', 'new-tab')">New tab</button>
-    <button type="button" @click="emit('groupAction', 'new-group')">New tab group…</button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'new-tab')">New tab</button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'new-group')">
+      New tab group…
+    </button>
     <template v-if="groupMenu.kind !== 'ungrouped'">
       <hr />
-      <button type="button" @click="emit('groupAction', 'edit')">Edit group…</button>
+      <button type="button" role="menuitem" @click="emit('groupAction', 'edit')">Edit group…</button>
       <button
         v-if="groupMenu.kind === 'native'"
         type="button"
+        role="menuitem"
         @click="emit('groupAction', 'toggle-collapse')"
       >
         {{ groupMenu.group.collapsed ? 'Expand in browser tab bar' : 'Collapse in browser tab bar' }}
       </button>
     </template>
     <hr />
-    <button type="button" @click="emit('groupAction', 'expand-all')">Expand all branches</button>
-    <button type="button" @click="emit('groupAction', 'collapse-all')">
+    <button type="button" role="menuitem" @click="emit('groupAction', 'expand-all')">
+      Expand all branches
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'collapse-all')">
       Collapse all branches
     </button>
-    <button type="button" @click="emit('groupAction', 'sort-title')">Sort tabs by title</button>
-    <button type="button" @click="emit('groupAction', 'sort-url')">Sort tabs by URL</button>
-    <button type="button" @click="emit('groupAction', 'dedupe')">Close duplicate tabs</button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'sort-title')">
+      Sort tabs by title
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'sort-url')">
+      Sort tabs by URL
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'dedupe')">
+      Close duplicate tabs
+    </button>
     <hr />
-    <button type="button" @click="emit('groupAction', 'discard')">Unload inactive tabs</button>
-    <button type="button" @click="emit('groupAction', 'mute-all')">Mute or unmute all tabs</button>
-    <button type="button" @click="emit('groupAction', 'bookmark')">Bookmark all tabs</button>
-    <button type="button" @click="emit('groupAction', 'snapshot')">Save snapshot</button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'discard')">
+      Unload inactive tabs
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'mute-all')">
+      Mute or unmute all tabs
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'bookmark')">
+      Bookmark all tabs
+    </button>
+    <button type="button" role="menuitem" @click="emit('groupAction', 'snapshot')">
+      Save snapshot
+    </button>
     <hr />
     <button
       v-if="groupMenu.kind !== 'ungrouped'"
       type="button"
+      role="menuitem"
       @click="emit('groupAction', 'ungroup')"
     >
       Ungroup tabs
     </button>
-    <button type="button" class="danger" @click="emit('groupAction', 'close-all')">
+    <button type="button" role="menuitem" class="danger" @click="emit('groupAction', 'close-all')">
       Close all tabs
     </button>
     <button
       v-if="groupMenu.kind === 'saved'"
       type="button"
+      role="menuitem"
       class="danger"
       @click="emit('groupAction', 'delete-panel')"
     >
@@ -281,8 +334,10 @@ watch(
     ref="itemMenuRef"
     class="ctx-menu"
     role="menu"
+    aria-label="Item actions"
     :style="{ left: `${pos.x}px`, top: `${pos.y}px` }"
     @click.stop
+    @keydown="onMenuKeyDown"
   >
     <template
       v-if="
@@ -295,67 +350,65 @@ watch(
       <button
         v-if="itemMenu.kind === 'session'"
         type="button"
+        role="menuitem"
         @click="emit('itemAction', 'restore-session')"
       >
         Reopen closed tab
       </button>
-      <button type="button" @click="emit('itemAction', 'open')">Open</button>
-      <button type="button" @click="emit('itemAction', 'open-bg')">Open in background</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'open')">Open</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'open-bg')">
+        Open in background
+      </button>
       <hr />
       <div class="ctx-label">Open in group</div>
-      <button type="button" @click="emit('itemAction', 'open-in-group', UNGROUPED_ID)">
-        <span class="ctx-group-pill" style="--pill-color: var(--accent)">
-          <span class="ctx-swatch" aria-hidden="true" />
-          Tabs (ungrouped)
-        </span>
-      </button>
       <button
-        v-for="g in groups"
-        :key="`ig_${g.id}`"
+        v-for="gt in groupTargets"
+        :key="`i_${gt.key}`"
         type="button"
-        @click="emit('itemAction', 'open-in-group', g.id)"
+        role="menuitem"
+        @click="emit('itemAction', 'open-in-group', gt.target)"
       >
-        <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${g.color})` }">
+        <span class="ctx-group-pill" :style="{ '--pill-color': gt.pillColor }">
           <span class="ctx-swatch" aria-hidden="true" />
-          {{ g.title || 'Group' }}
-        </span>
-      </button>
-      <button
-        v-for="sp in unmaterializedSavedPanels"
-        :key="`isp_${sp.id}`"
-        type="button"
-        @click="emit('itemAction', 'open-in-group', sp)"
-      >
-        <span class="ctx-group-pill" :style="{ '--pill-color': `var(--grp-${sp.color})` }">
-          <span class="ctx-swatch" aria-hidden="true" />
-          {{ sp.title }}
+          {{ gt.label }}
         </span>
       </button>
       <hr />
       <template v-if="itemMenu.kind === 'bookmark'">
-        <button type="button" @click="emit('itemAction', 'edit-bookmark')">Edit bookmark…</button>
-        <button type="button" @click="emit('itemAction', 'move-bookmark')">Move to folder…</button>
-        <button type="button" @click="emit('itemAction', 'add-bookmark-below')">
+        <button type="button" role="menuitem" @click="emit('itemAction', 'edit-bookmark')">
+          Edit bookmark…
+        </button>
+        <button type="button" role="menuitem" @click="emit('itemAction', 'move-bookmark')">
+          Move to folder…
+        </button>
+        <button type="button" role="menuitem" @click="emit('itemAction', 'add-bookmark-below')">
           Add bookmark below…
         </button>
         <button
           v-if="itemMenu.fromSearch"
           type="button"
+          role="menuitem"
           @click="emit('itemAction', 'reveal-bookmark')"
         >
           Show in folder
         </button>
       </template>
-      <button type="button" @click="emit('itemAction', 'copy-url')">Copy link</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'copy-url')">Copy link</button>
       <template v-if="itemMenu.kind === 'bookmark'">
         <hr />
-        <button type="button" class="danger" @click="emit('itemAction', 'delete-bookmark')">
+        <button
+          type="button"
+          role="menuitem"
+          class="danger"
+          @click="emit('itemAction', 'delete-bookmark')"
+        >
           Delete bookmark
         </button>
       </template>
       <button
         v-if="itemMenu.kind === 'history'"
         type="button"
+        role="menuitem"
         class="danger"
         @click="emit('itemAction', 'delete-history')"
       >
@@ -364,78 +417,106 @@ watch(
     </template>
 
     <template v-else-if="itemMenu.kind === 'bookmark' && !itemMenu.node.url">
-      <button type="button" @click="emit('itemAction', 'open-folder-tabs')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'open-folder-tabs')">
         Open all in new tabs
       </button>
-      <button type="button" @click="emit('itemAction', 'open-folder-group')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'open-folder-group')">
         Open all as tab group
       </button>
       <hr />
-      <button type="button" @click="emit('itemAction', 'add-bookmark-in-folder')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'add-bookmark-in-folder')">
         Add bookmark here…
       </button>
-      <button type="button" @click="emit('itemAction', 'bookmark-active-in-folder')">
+      <button
+        type="button"
+        role="menuitem"
+        @click="emit('itemAction', 'bookmark-active-in-folder')"
+      >
         Save current tab here
       </button>
-      <button type="button" @click="emit('itemAction', 'add-subfolder')">New subfolder…</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'add-subfolder')">
+        New subfolder…
+      </button>
       <hr />
-      <button type="button" @click="emit('itemAction', 'sort-folder-title')">Sort by title</button>
-      <button type="button" @click="emit('itemAction', 'sort-folder-url')">Sort by URL</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'sort-folder-title')">
+        Sort by title
+      </button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'sort-folder-url')">
+        Sort by URL
+      </button>
       <template v-if="itemMenu.node.parentId && itemMenu.node.parentId !== '0'">
         <hr />
-        <button type="button" @click="emit('itemAction', 'edit-folder')">
+        <button type="button" role="menuitem" @click="emit('itemAction', 'edit-folder')">
           Edit or move folder…
         </button>
-        <button type="button" class="danger" @click="emit('itemAction', 'delete-bookmark')">
+        <button
+          type="button"
+          role="menuitem"
+          class="danger"
+          @click="emit('itemAction', 'delete-bookmark')"
+        >
           Delete folder
         </button>
       </template>
     </template>
 
     <template v-else-if="itemMenu.kind === 'bookmark-panel'">
-      <button type="button" @click="emit('itemAction', 'add-bookmark-root')">Add bookmark…</button>
-      <button type="button" @click="emit('itemAction', 'bookmark-active-root')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'add-bookmark-root')">
+        Add bookmark…
+      </button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'bookmark-active-root')">
         Save current tab
       </button>
-      <button type="button" @click="emit('itemAction', 'add-folder-root')">New folder…</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'add-folder-root')">
+        New folder…
+      </button>
       <hr />
-      <button type="button" @click="emit('itemAction', 'expand-all-folders')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'expand-all-folders')">
         Expand all folders
       </button>
-      <button type="button" @click="emit('itemAction', 'collapse-all-folders')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'collapse-all-folders')">
         Collapse all folders
       </button>
     </template>
 
     <template v-else-if="itemMenu.kind === 'snapshot'">
-      <button type="button" @click="emit('itemAction', 'snap-restore-new')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-restore-new')">
         Restore in new window
       </button>
-      <button type="button" @click="emit('itemAction', 'snap-restore-here')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-restore-here')">
         Restore in current window
       </button>
-      <button type="button" @click="emit('itemAction', 'snap-export-md')">Export Markdown</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-export-md')">
+        Export Markdown
+      </button>
       <hr />
-      <button type="button" class="danger" @click="emit('itemAction', 'snap-delete')">
+      <button
+        type="button"
+        role="menuitem"
+        class="danger"
+        @click="emit('itemAction', 'snap-delete')"
+      >
         Delete snapshot
       </button>
     </template>
 
     <template v-else-if="itemMenu.kind === 'session'">
-      <button type="button" @click="emit('itemAction', 'restore-session')">Reopen window</button>
+      <button type="button" role="menuitem" @click="emit('itemAction', 'restore-session')">
+        Reopen window
+      </button>
     </template>
 
     <template v-else-if="itemMenu.kind === 'snapshot-window'">
-      <button type="button" @click="emit('itemAction', 'snap-restore-window-new')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-restore-window-new')">
         Restore in new window
       </button>
-      <button type="button" @click="emit('itemAction', 'snap-restore-window-here')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-restore-window-here')">
         Restore in current window
       </button>
     </template>
 
     <template v-else-if="itemMenu.kind === 'snapshot-group'">
-      <button type="button" @click="emit('itemAction', 'snap-restore-group')">
+      <button type="button" role="menuitem" @click="emit('itemAction', 'snap-restore-group')">
         Restore group here
       </button>
     </template>
@@ -446,7 +527,8 @@ watch(
 .ctx-menu {
   position: fixed;
   min-width: 198px;
-  max-height: 82vh;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-strong);

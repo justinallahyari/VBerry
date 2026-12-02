@@ -14,6 +14,7 @@ import {
   setAllFolded,
   sortPanelTabsPreservingTrees,
   toggleFold,
+  unfoldAncestors,
 } from '@/shared/tree'
 import {
   assignTabsToVirtualGroup,
@@ -79,9 +80,6 @@ export function useTabActions(ctx: {
       selectedIds.value.has(clickedTab.id)
     ) {
       const selected = selectedIds.value
-      const byId = new Map(
-        win.tabs.value.filter(t => t.id !== undefined).map(t => [t.id as number, t])
-      )
       // Preserve visible tree order first, then any selected pinned/hidden tabs in window order
       const ordered: chrome.tabs.Tab[] = []
       const seen = new Set<number>()
@@ -93,7 +91,7 @@ export function useTabActions(ctx: {
       }
       for (const tab of win.tabs.value) {
         if (tab.id !== undefined && selected.has(tab.id) && !seen.has(tab.id)) {
-          ordered.push(byId.get(tab.id) ?? tab)
+          ordered.push(tab)
           seen.add(tab.id)
         }
       }
@@ -496,14 +494,10 @@ export function useTabActions(ctx: {
 
     switch (action) {
       case 'new-child': {
-        const subtree = new Set(getSubtreeIds(tabId, win.tabs.value, win.treeMeta.value))
-        let maxIdx = tab.index
-        for (const t of win.tabs.value) {
-          if (t.id !== undefined && subtree.has(t.id) && t.index > maxIdx) maxIdx = t.index
-        }
+        const insertIndex = computeRawDropIndex(win.tabs.value, win.treeMeta.value, tabId, 'after')
         const created = await createNewTab({
           windowId: win.windowId.value,
-          index: maxIdx + 1,
+          index: insertIndex,
           openerTabId: tabId,
           active: true,
         })
@@ -519,12 +513,7 @@ export function useTabActions(ctx: {
           }
           await win.mutateTreeMeta(meta => {
             meta[childId] = { ...meta[childId], parentId: tabId }
-            if (meta[tabId]?.folded) {
-              const { folded: _, ...rest } = meta[tabId]
-              if (Object.keys(rest).length) meta[tabId] = rest
-              else delete meta[tabId]
-            }
-            return meta
+            return unfoldAncestors(childId, meta) ?? meta
           })
         }
         break
@@ -600,21 +589,17 @@ export function useTabActions(ctx: {
           .catch(() => {})
         break
       }
-      case 'close-branch': {
-        const branch = getSubtreeIds(tabId, win.tabs.value, win.treeMeta.value)
-        const closingActive =
-          win.activeTabId.value !== null && branch.includes(win.activeTabId.value)
-        pruneFromSelection(branch)
-        await chrome.tabs.remove(branch).catch(() => {})
-        if (closingActive) win.scheduleActiveSyncAfterRemove(branch)
-        break
-      }
+      case 'close-branch':
       case 'close': {
+        const idsToClose =
+          action === 'close-branch'
+            ? getSubtreeIds(tabId, win.tabs.value, win.treeMeta.value)
+            : targetIds
         const closingActive =
-          win.activeTabId.value !== null && targetIds.includes(win.activeTabId.value)
-        pruneFromSelection(targetIds)
-        await chrome.tabs.remove(targetIds).catch(() => {})
-        if (closingActive) win.scheduleActiveSyncAfterRemove(targetIds)
+          win.activeTabId.value !== null && idsToClose.includes(win.activeTabId.value)
+        pruneFromSelection(idsToClose)
+        await chrome.tabs.remove(idsToClose).catch(() => {})
+        if (closingActive) win.scheduleActiveSyncAfterRemove(idsToClose)
         break
       }
     }

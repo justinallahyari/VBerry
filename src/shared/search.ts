@@ -76,3 +76,25 @@ export function rankSearchItems<T>(
   scored.sort((a, b) => b.score - a.score || b.tie - a.tie || a.idx - b.idx)
   return scored.map(s => s.item)
 }
+
+export function rankBookmarkResults(
+  hits: chrome.bookmarks.BookmarkTreeNode[],
+  query: string
+): chrome.bookmarks.BookmarkTreeNode[] {
+  return rankSearchItems(
+    hits.filter(h => Boolean(h.url)),
+    query,
+    h => ({ title: h.title, url: h.url, tieBreaker: h.dateAdded ?? 0 })
+  )
+}
+
+export function rankHistoryResults(
+  hits: chrome.history.HistoryItem[],
+  query: string
+): chrome.history.HistoryItem[] {
+  return rankSearchItems(hits, query, h => ({
+    title: h.title,
+    url: h.url,
+    tieBreaker: (h.visitCount ?? 0) * 1000 + (h.lastVisitTime ?? 0) / 1e9,
+  }))
+}

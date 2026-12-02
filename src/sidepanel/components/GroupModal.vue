@@ -21,24 +21,61 @@ const emit = defineEmits<{
   'update:color': [value: ChromeGroupColor]
 }>()
 
+const dialogRef = ref<HTMLFormElement | null>(null)
 const nameInputRef = ref<HTMLInputElement | null>(null)
+let previousFocus: HTMLElement | null = null
+
+const LIGHT_SWATCH_COLORS = new Set<ChromeGroupColor>(['yellow'])
 
 watch(
   () => props.modal,
-  async m => {
-    if (!m) return
-    await nextTick()
-    nameInputRef.value?.focus()
-    nameInputRef.value?.select()
+  async (m, prev) => {
+    if (m && !prev) {
+      previousFocus = document.activeElement as HTMLElement | null
+      await nextTick()
+      nameInputRef.value?.focus()
+      nameInputRef.value?.select()
+    } else if (!m && prev) {
+      previousFocus?.focus?.()
+      previousFocus = null
+    }
   }
 )
+
+function onDialogKeyDown(e: KeyboardEvent) {
+  if (e.key !== 'Tab' || !dialogRef.value) return
+  const focusables = Array.from(
+    dialogRef.value.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
+    )
+  )
+  if (!focusables.length) return
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
 </script>
 
 <template>
   <div v-if="props.modal" class="modal-backdrop" @click.self="emit('close')">
-    <form class="modal" @submit.prevent="emit('submit')" @keydown.esc.stop="emit('close')">
+    <form
+      ref="dialogRef"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="group-modal-title"
+      @submit.prevent="emit('submit')"
+      @keydown.esc.stop="emit('close')"
+      @keydown="onDialogKeyDown"
+    >
       <div class="modal-head">
-        <div class="modal-title">
+        <div id="group-modal-title" class="modal-title">
           {{ props.modal.mode === 'create' ? 'Create tab group' : 'Edit tab group' }}
         </div>
         <span
@@ -67,23 +104,25 @@ watch(
 
       <div class="field">
         <span class="field-label">Index color</span>
-        <div class="color-picker">
+        <div class="color-picker" role="radiogroup" aria-label="Index color">
           <button
             v-for="c in CHROME_GROUP_COLORS"
             :key="c"
             type="button"
+            role="radio"
             class="color-swatch"
             :class="{ selected: props.modal.color === c }"
             :style="{ background: `var(--grp-${c})` }"
             :title="c.charAt(0).toUpperCase() + c.slice(1)"
-            :aria-label="c"
+            :aria-label="c.charAt(0).toUpperCase() + c.slice(1)"
+            :aria-checked="props.modal.color === c"
             @click="emit('update:color', c)"
           >
             <svg v-if="props.modal.color === c" viewBox="0 0 12 12" aria-hidden="true">
               <path
                 d="m2.5 6.2 2.3 2.3 4.7-5"
                 fill="none"
-                stroke="#ffffff"
+                :stroke="LIGHT_SWATCH_COLORS.has(c) ? '#14161d' : '#ffffff'"
                 stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -212,10 +251,11 @@ watch(
 }
 
 .color-picker {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  justify-items: center;
+  gap: 5px;
+  padding: 9px 8px;
   border-radius: 9px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -223,8 +263,8 @@ watch(
 }
 
 .color-swatch {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 1px solid rgba(0, 0, 0, 0.18);
   padding: 0;
@@ -234,6 +274,13 @@ watch(
   justify-content: center;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.18);
   transition: transform var(--dur-instant) var(--ease-snap);
+}
+
+@media (max-width: 260px) {
+  .color-picker {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
 }
 
 .color-swatch:hover {
@@ -308,5 +355,11 @@ watch(
 .btn-primary:active {
   transform: translateY(1px);
   box-shadow: var(--press-shadow);
+}
+
+.btn-ghost:focus-visible,
+.btn-primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 </style>

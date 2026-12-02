@@ -2,7 +2,8 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { getChromeFaviconUrl } from '@/shared/storage'
 import { formatClockTime, shortHost } from '@/shared/format'
-import { historyStartTime, rankSearchItems } from '@/shared/search'
+import { historyStartTime, rankHistoryResults } from '@/shared/search'
+import SiteFavicon from './SiteFavicon.vue'
 
 const props = defineProps<{
   query: string
@@ -14,6 +15,7 @@ const emit = defineEmits<{
   openUrl: [url: string, background: boolean]
   contextMenu: [item: chrome.history.HistoryItem, e: MouseEvent]
   sessionContextMenu: [session: chrome.sessions.Session, e: MouseEvent]
+  resultCount: [count: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -31,13 +33,8 @@ async function load() {
   ])
   if (seq !== loadSeq) return
   recentlyClosed.value = sessions
-  historyItems.value = q
-    ? rankSearchItems(hist, q, h => ({
-        title: h.title,
-        url: h.url,
-        tieBreaker: (h.visitCount ?? 0) * 1000 + (h.lastVisitTime ?? 0) / 1e9,
-      }))
-    : hist
+  historyItems.value = q ? rankHistoryResults(hist, q) : hist
+  emit('resultCount', historyItems.value.length)
 }
 
 function getResultCount(): number {
@@ -90,12 +87,7 @@ onMounted(load)
         @click="restoreSession(s.tab?.sessionId || s.window?.sessionId)"
         @contextmenu.prevent="emit('sessionContextMenu', s, $event)"
       >
-        <img
-          v-if="s.tab?.url"
-          class="fav"
-          :src="getChromeFaviconUrl(s.tab.url, 32)"
-          alt=""
-        />
+        <SiteFavicon v-if="s.tab" class="fav" :src="getChromeFaviconUrl(s.tab.url, 32)" />
         <svg v-else class="win-icon" viewBox="0 0 16 16" aria-hidden="true">
           <rect
             x="2"
@@ -130,6 +122,8 @@ onMounted(load)
       v-for="(item, idx) in historyItems"
       :key="item.id"
       :data-row-idx="idx"
+      role="option"
+      :aria-selected="activeIndex === idx"
       class="row"
       :class="{ 'search-focus': activeIndex === idx }"
       :title="item.url"
@@ -137,7 +131,7 @@ onMounted(load)
       @auxclick.middle.prevent="item.url && emit('openUrl', item.url, true)"
       @contextmenu.prevent="emit('contextMenu', item, $event)"
     >
-      <img class="fav" :src="getChromeFaviconUrl(item.url, 32)" alt="" />
+      <SiteFavicon class="fav" :src="getChromeFaviconUrl(item.url, 32)" />
       <span class="title">{{ item.title || item.url }}</span>
       <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
       <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
@@ -203,8 +197,8 @@ onMounted(load)
 
 .row.search-focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
-  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
 }
 
 .fav {

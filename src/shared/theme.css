@@ -19,8 +19,10 @@
   --accent-text: #ffffff;
   --danger: #c42b2b;
   --danger-soft: rgba(196, 43, 43, 0.11);
+  --danger-text: #ffffff;
   --success: #168058;
   --success-soft: rgba(22, 128, 88, 0.12);
+  --success-text: #ffffff;
   --guide-amber: #b86a0f;
   --guide-amber-soft: rgba(184, 106, 15, 0.12);
 
@@ -106,8 +108,10 @@
     --accent-text: #0f141c;
     --danger: #f57c7c;
     --danger-soft: rgba(245, 124, 124, 0.15);
+    --danger-text: #14161d;
     --success: #45ca98;
     --success-soft: rgba(69, 202, 152, 0.15);
+    --success-text: #0f141c;
     --guide-amber: #f0b357;
     --guide-amber-soft: rgba(240, 179, 87, 0.16);
 
@@ -145,8 +149,10 @@
   color-scheme: dark;
   --danger: #f57c7c;
   --danger-soft: rgba(245, 124, 124, 0.15);
+  --danger-text: #14161d;
   --success: #45ca98;
   --success-soft: rgba(69, 202, 152, 0.15);
+  --success-text: #0f141c;
   --guide-amber: #f0b357;
   --guide-amber-soft: rgba(240, 179, 87, 0.16);
 
@@ -213,6 +219,20 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 /* Raised tactile select affordance with clear disclosure chevron */
@@ -431,12 +451,16 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation-name: none !important;
+    animation-duration: 0s !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 80ms !important;
   }
 }

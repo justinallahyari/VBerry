@@ -25,9 +25,30 @@ const emit = defineEmits<{
 
 const snapshots = ref<VBerrySnapshot[]>([])
 const expandedId = ref<string | null>(null)
+const confirmDeleteId = ref<string | null>(null)
 const busy = ref(false)
+let confirmTimer: ReturnType<typeof setTimeout> | undefined
 
 defineExpose({ reload: load })
+
+function toggleExpand(id: string) {
+  confirmDeleteId.value = null
+  clearTimeout(confirmTimer)
+  expandedId.value = expandedId.value === id ? null : id
+}
+
+function requestDeleteSnapshot(id: string) {
+  confirmDeleteId.value = id
+  clearTimeout(confirmTimer)
+  confirmTimer = setTimeout(() => {
+    if (confirmDeleteId.value === id) confirmDeleteId.value = null
+  }, 4500)
+}
+
+function cancelDeleteSnapshot() {
+  confirmDeleteId.value = null
+  clearTimeout(confirmTimer)
+}
 
 async function load() {
   snapshots.value = await loadSnapshots()
@@ -84,6 +105,7 @@ function exportMd(snap: VBerrySnapshot) {
 }
 
 async function removeSnapshot(id: string) {
+  cancelDeleteSnapshot()
   const next = snapshots.value.filter(s => s.id !== id)
   await saveSnapshots(next)
   snapshots.value = next
@@ -105,6 +127,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(confirmTimer)
   chrome.storage?.onChanged?.removeListener(onStorageChanged)
 })
 </script>
@@ -146,7 +169,7 @@ onUnmounted(() => {
         type="button"
         class="snap-header"
         :aria-expanded="expandedId === snap.id"
-        @click="expandedId = expandedId === snap.id ? null : snap.id"
+        @click="toggleExpand(snap.id)"
         @contextmenu.prevent="emit('contextMenu', { kind: 'snapshot', snapshot: snap }, $event)"
       >
         <div class="snap-meta">
@@ -155,7 +178,9 @@ onUnmounted(() => {
             <span class="meta-chip">
               {{ snap.windows.length }} {{ snap.windows.length === 1 ? 'window' : 'windows' }}
             </span>
-            <span class="meta-chip">{{ countTabs(snap) }} tabs</span>
+            <span class="meta-chip">
+              {{ countTabs(snap) }} {{ countTabs(snap) === 1 ? 'tab' : 'tabs' }}
+            </span>
             <span v-if="snap.source === 'sidebery'" class="tag">Sidebery</span>
           </div>
         </div>
@@ -181,10 +206,29 @@ onUnmounted(() => {
           <button type="button" class="mini-btn" @click="restoreAll(snap, false)">
             Restore here
           </button>
-          <button type="button" class="mini-btn" @click="exportMd(snap)">Export Markdown</button>
-          <button type="button" class="mini-btn danger" @click="removeSnapshot(snap.id)">
-            Delete
-          </button>
+          <div class="snap-sub-actions">
+            <button type="button" class="mini-ghost" @click="exportMd(snap)">
+              Export Markdown
+            </button>
+            <template v-if="confirmDeleteId === snap.id">
+              <button
+                type="button"
+                class="mini-ghost confirm-danger"
+                @click="removeSnapshot(snap.id)"
+              >
+                Confirm delete
+              </button>
+              <button type="button" class="mini-ghost" @click="cancelDeleteSnapshot">Cancel</button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="mini-ghost danger"
+              @click="requestDeleteSnapshot(snap.id)"
+            >
+              Delete
+            </button>
+          </div>
         </div>
 
         <div v-for="(win, wi) in snap.windows" :key="wi" class="snap-win">
@@ -238,7 +282,7 @@ onUnmounted(() => {
               :key="ti"
               class="snap-tab"
               :class="{ nested: t.level > 0 }"
-              :style="{ paddingLeft: `${12 + t.level * 12}px` }"
+              :style="{ paddingLeft: `${12 + t.level * 12}px`, '--snap-level': t.level }"
               :title="t.url"
               @contextmenu.prevent="emit('contextMenu', { kind: 'snapshot-tab', tab: t }, $event)"
             >
@@ -431,8 +475,18 @@ onUnmounted(() => {
 .snap-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-bottom: 10px;
+}
+
+.snap-sub-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
 }
 
 .mini-btn {
@@ -468,13 +522,51 @@ onUnmounted(() => {
   background: var(--accent-hover);
 }
 
-.mini-btn.danger {
+.mini-ghost {
+  padding: 3.5px 7px;
+  font-size: 11px;
+  font-weight: 550;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+.mini-ghost:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.mini-ghost.danger {
   color: var(--danger);
 }
 
-.mini-btn.danger:hover {
+.mini-ghost.danger:hover {
   background: var(--danger-soft);
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+}
+
+.mini-ghost.confirm-danger {
+  background: var(--danger);
+  border-color: transparent;
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.mini-ghost.confirm-danger:hover {
+  filter: brightness(0.92);
+}
+
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible,
+.mini-btn:focus-visible,
+.mini-ghost:focus-visible,
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .snap-group {
@@ -550,7 +642,7 @@ onUnmounted(() => {
 .snap-tab.nested::before {
   content: '';
   position: absolute;
-  left: 6px;
+  left: calc(6px + (var(--snap-level, 1) - 1) * 12px);
   top: 0;
   bottom: 0;
   width: 1.5px;

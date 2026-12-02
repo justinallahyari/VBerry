@@ -25,7 +25,7 @@ import {
   toArray,
 } from '@/shared/storage'
 import { reconcileSync } from '@/shared/sync'
-import { isVivaldi } from '@/shared/env'
+import { isVivaldi, openShortcutsPage } from '@/shared/env'
 import LayoutSection from './components/LayoutSection.vue'
 import AppearanceSection from './components/AppearanceSection.vue'
 import GroupsSection from './components/GroupsSection.vue'
@@ -79,6 +79,79 @@ const COMMAND_LABELS: Record<string, string> = {
   discard_inactive_tabs: 'Unload inactive tabs',
 }
 
+const UNIFIED_SEARCH_CHIPS: ReadonlyArray<{
+  title: string
+  items: ReadonlyArray<{
+    key:
+      | 'unifiedSearchTabs'
+      | 'unifiedSearchBookmarks'
+      | 'unifiedSearchHistory'
+      | 'unifiedEmptyShowTabs'
+      | 'unifiedEmptyShowBookmarks'
+      | 'unifiedEmptyShowHistory'
+    label: string
+  }>
+}> = [
+  {
+    title: 'Include when searching',
+    items: [
+      { key: 'unifiedSearchTabs', label: 'Open tabs' },
+      { key: 'unifiedSearchBookmarks', label: 'Bookmarks' },
+      { key: 'unifiedSearchHistory', label: 'History' },
+    ],
+  },
+  {
+    title: 'Show before typing',
+    items: [
+      { key: 'unifiedEmptyShowTabs', label: 'Recent tabs' },
+      { key: 'unifiedEmptyShowBookmarks', label: 'Saved bookmarks' },
+      { key: 'unifiedEmptyShowHistory', label: 'Recent history' },
+    ],
+  },
+]
+
+const SEARCH_TOGGLES: ReadonlyArray<{
+  key:
+    | 'autoHighlightSearchMatch'
+    | 'searchAllGroups'
+    | 'focusSearchOnPanelSwitch'
+    | 'clearSearchOnSelect'
+    | 'clearSearchOnPanelSwitch'
+  label: string
+  desc: string
+}> = [
+  {
+    key: 'autoHighlightSearchMatch',
+    label: 'Highlight top match while typing',
+    desc: 'Press Enter immediately to jump to the best match.',
+  },
+  {
+    key: 'searchAllGroups',
+    label: 'Search tabs across all groups',
+    desc: 'Turn off to filter only the group currently open.',
+  },
+  {
+    key: 'focusSearchOnPanelSwitch',
+    label: 'Keep search focused when switching popup views',
+    desc: 'Leave the cursor in the search box when clicking group tabs.',
+  },
+  {
+    key: 'clearSearchOnSelect',
+    label: 'Clear search after opening a result',
+    desc: 'Reset the search query once you jump to a match.',
+  },
+  {
+    key: 'clearSearchOnPanelSwitch',
+    label: 'Clear search when switching views',
+    desc: 'Turn off to keep your query as you move between Tabs, Bookmarks, and History.',
+  },
+]
+
+const HASH_TO_SECTION: Record<string, string> = {
+  '#import': 'sec-backup',
+  '#sync': 'sec-sync',
+}
+
 function scrollToSection(id: string) {
   activeSection.value = id
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -95,13 +168,6 @@ async function loadCommands() {
   } catch {
     commands.value = []
   }
-}
-
-async function openShortcutsPage() {
-  const url = (await isVivaldi())
-    ? 'vivaldi://extensions/shortcuts'
-    : 'chrome://extensions/shortcuts'
-  await chrome.tabs.create({ url, active: true }).catch(() => {})
 }
 
 function openWelcomeGuide() {
@@ -173,18 +239,14 @@ async function load() {
   syncMeta.value = sm
   vivaldiDetected.value = viv
   applyVisualTheme(s)
-  if (location.hash === '#import') {
-    activeSection.value = 'sec-backup'
-    setTimeout(() => scrollToSection('sec-backup'), 60)
-  } else if (location.hash === '#sync') {
-    activeSection.value = 'sec-sync'
-    setTimeout(() => scrollToSection('sec-sync'), 60)
-  } else if (location.hash.startsWith('#sec-')) {
-    const secId = location.hash.slice(1)
-    if (SECTIONS.some(sec => sec.id === secId)) {
-      activeSection.value = secId
-      setTimeout(() => scrollToSection(secId), 60)
-    }
+  const targetSection =
+    HASH_TO_SECTION[location.hash] ??
+    (location.hash.startsWith('#sec-') && SECTIONS.some(sec => sec.id === location.hash.slice(1))
+      ? location.hash.slice(1)
+      : null)
+  if (targetSection) {
+    activeSection.value = targetSection
+    setTimeout(() => scrollToSection(targetSection), 60)
   }
   if (sc.enabled && sm.lastSyncedAt === null) {
     void runSyncNow(true)
@@ -203,8 +265,7 @@ async function updateSettingsBatch(patch: Partial<Settings>) {
 }
 
 async function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-  settings.value = { ...settings.value, [key]: value }
-  await saveSettings({ [key]: value })
+  await updateSettingsBatch({ [key]: value })
   if (key === 'maxSnapshots' && typeof value === 'number' && value > 0) {
     const snaps = await loadSnapshots()
     if (snaps.length > value) {
@@ -214,8 +275,6 @@ async function updateSetting<K extends keyof Settings>(key: K, value: Settings[K
   if (key === 'browserMode') {
     vivaldiDetected.value = await isVivaldi()
   }
-  applyVisualTheme(settings.value)
-  flashStatus('Saved')
 }
 
 function onScrollSpy() {
@@ -265,14 +324,20 @@ onUnmounted(() => {
     <!-- Sticky Tactile Control Rail -->
     <aside class="rail">
       <div class="rail-inner">
-        <div class="brand">
-          <div class="logo-bezel">
-            <img class="logo" src="/icons/icon-128.png" alt="VBerry" />
+        <div class="rail-head">
+          <div class="brand">
+            <div class="logo-bezel">
+              <img class="logo" src="/icons/icon-128.png" alt="VBerry" />
+            </div>
+            <div>
+              <div class="brand-name">VBerry</div>
+              <div class="brand-sub">Preferences</div>
+            </div>
           </div>
-          <div>
-            <div class="brand-name">VBerry</div>
-            <div class="brand-sub">Control Console</div>
-          </div>
+
+          <button type="button" class="guide-btn mobile-guide-btn" @click="openWelcomeGuide">
+            Setup guide
+          </button>
         </div>
 
         <nav class="rail-nav" aria-label="Settings sections">
@@ -282,6 +347,7 @@ onUnmounted(() => {
             type="button"
             class="nav-item"
             :class="{ active: activeSection === sec.id }"
+            :aria-current="activeSection === sec.id ? 'location' : undefined"
             @click="scrollToSection(sec.id)"
           >
             {{ sec.label }}
@@ -289,7 +355,7 @@ onUnmounted(() => {
         </nav>
 
         <div class="rail-foot">
-          <button type="button" class="guide-btn" @click="openWelcomeGuide">
+          <button type="button" class="guide-btn desktop-guide-btn" @click="openWelcomeGuide">
             Setup guide
           </button>
 
@@ -396,179 +462,39 @@ onUnmounted(() => {
 
           <template v-if="settings.unifiedSearch">
             <div class="nested-box">
-              <div class="nested-row">
-                <span class="nested-title">Include when searching</span>
+              <div v-for="group in UNIFIED_SEARCH_CHIPS" :key="group.title" class="nested-row">
+                <span class="nested-title">{{ group.title }}</span>
                 <div class="chip-grid">
-                  <label class="chip-toggle" :class="{ on: settings.unifiedSearchTabs }">
+                  <label
+                    v-for="chip in group.items"
+                    :key="chip.key"
+                    class="chip-toggle"
+                    :class="{ on: settings[chip.key] }"
+                  >
                     <input
                       type="checkbox"
-                      :checked="settings.unifiedSearchTabs"
+                      :checked="settings[chip.key]"
                       @change="
-                        updateSetting(
-                          'unifiedSearchTabs',
-                          ($event.target as HTMLInputElement).checked
-                        )
+                        updateSetting(chip.key, ($event.target as HTMLInputElement).checked)
                       "
                     />
-                    <span>Open tabs</span>
-                  </label>
-                  <label class="chip-toggle" :class="{ on: settings.unifiedSearchBookmarks }">
-                    <input
-                      type="checkbox"
-                      :checked="settings.unifiedSearchBookmarks"
-                      @change="
-                        updateSetting(
-                          'unifiedSearchBookmarks',
-                          ($event.target as HTMLInputElement).checked
-                        )
-                      "
-                    />
-                    <span>Bookmarks</span>
-                  </label>
-                  <label class="chip-toggle" :class="{ on: settings.unifiedSearchHistory }">
-                    <input
-                      type="checkbox"
-                      :checked="settings.unifiedSearchHistory"
-                      @change="
-                        updateSetting(
-                          'unifiedSearchHistory',
-                          ($event.target as HTMLInputElement).checked
-                        )
-                      "
-                    />
-                    <span>History</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="nested-row">
-                <span class="nested-title">Show before typing</span>
-                <div class="chip-grid">
-                  <label class="chip-toggle" :class="{ on: settings.unifiedEmptyShowTabs }">
-                    <input
-                      type="checkbox"
-                      :checked="settings.unifiedEmptyShowTabs"
-                      @change="
-                        updateSetting(
-                          'unifiedEmptyShowTabs',
-                          ($event.target as HTMLInputElement).checked
-                        )
-                      "
-                    />
-                    <span>Recent tabs</span>
-                  </label>
-                  <label class="chip-toggle" :class="{ on: settings.unifiedEmptyShowBookmarks }">
-                    <input
-                      type="checkbox"
-                      :checked="settings.unifiedEmptyShowBookmarks"
-                      @change="
-                        updateSetting(
-                          'unifiedEmptyShowBookmarks',
-                          ($event.target as HTMLInputElement).checked
-                        )
-                      "
-                    />
-                    <span>Saved bookmarks</span>
-                  </label>
-                  <label class="chip-toggle" :class="{ on: settings.unifiedEmptyShowHistory }">
-                    <input
-                      type="checkbox"
-                      :checked="settings.unifiedEmptyShowHistory"
-                      @change="
-                        updateSetting(
-                          'unifiedEmptyShowHistory',
-                          ($event.target as HTMLInputElement).checked
-                        )
-                      "
-                    />
-                    <span>Recent history</span>
+                    <span>{{ chip.label }}</span>
                   </label>
                 </div>
               </div>
             </div>
           </template>
 
-          <label class="setting-row check-row">
+          <label v-for="toggle in SEARCH_TOGGLES" :key="toggle.key" class="setting-row check-row">
             <div>
-              <div class="label">Highlight top match while typing</div>
-              <div class="desc">Press Enter immediately to jump to the best match.</div>
+              <div class="label">{{ toggle.label }}</div>
+              <div class="desc">{{ toggle.desc }}</div>
             </div>
             <input
               type="checkbox"
               class="vb-switch"
-              :checked="settings.autoHighlightSearchMatch"
-              @change="
-                updateSetting(
-                  'autoHighlightSearchMatch',
-                  ($event.target as HTMLInputElement).checked
-                )
-              "
-            />
-          </label>
-
-          <label class="setting-row check-row">
-            <div>
-              <div class="label">Search tabs across all groups</div>
-              <div class="desc">Turn off to filter only the group currently open.</div>
-            </div>
-            <input
-              type="checkbox"
-              class="vb-switch"
-              :checked="settings.searchAllGroups"
-              @change="updateSetting('searchAllGroups', ($event.target as HTMLInputElement).checked)"
-            />
-          </label>
-
-          <label class="setting-row check-row">
-            <div>
-              <div class="label">Keep search focused when switching popup views</div>
-              <div class="desc">Leave the cursor in the search box when clicking group tabs.</div>
-            </div>
-            <input
-              type="checkbox"
-              class="vb-switch"
-              :checked="settings.focusSearchOnPanelSwitch"
-              @change="
-                updateSetting(
-                  'focusSearchOnPanelSwitch',
-                  ($event.target as HTMLInputElement).checked
-                )
-              "
-            />
-          </label>
-
-          <label class="setting-row check-row">
-            <div>
-              <div class="label">Clear search after opening a result</div>
-              <div class="desc">Reset the search query once you jump to a match.</div>
-            </div>
-            <input
-              type="checkbox"
-              class="vb-switch"
-              :checked="settings.clearSearchOnSelect"
-              @change="
-                updateSetting('clearSearchOnSelect', ($event.target as HTMLInputElement).checked)
-              "
-            />
-          </label>
-
-          <label class="setting-row check-row">
-            <div>
-              <div class="label">Clear search when switching views</div>
-              <div class="desc">
-                Turn off to keep your query as you move between Tabs, Bookmarks, and History.
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              class="vb-switch"
-              :checked="settings.clearSearchOnPanelSwitch"
-              @change="
-                updateSetting(
-                  'clearSearchOnPanelSwitch',
-                  ($event.target as HTMLInputElement).checked
-                )
-              "
+              :checked="settings[toggle.key]"
+              @change="updateSetting(toggle.key, ($event.target as HTMLInputElement).checked)"
             />
           </label>
 
@@ -695,14 +621,31 @@ onUnmounted(() => {
 
 <style scoped>
 .rail {
+  min-width: 0;
   position: sticky;
   top: 28px;
 }
 
 .rail-inner {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.guide-btn.mobile-guide-btn {
+  display: none;
+  width: auto;
+  padding: 6px 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand {
@@ -778,21 +721,16 @@ onUnmounted(() => {
 
 .nav-item.active {
   background: var(--surface);
-  color: var(--text);
+  color: var(--accent);
   font-weight: 600;
-  border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
   box-shadow: var(--raise-shadow);
 }
 
-.nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 7px;
-  bottom: 7px;
-  width: 3.5px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
+.nav-item:focus-visible,
+.guide-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .rail-foot {
@@ -928,10 +866,15 @@ onUnmounted(() => {
 }
 
 .chip-toggle.on {
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow), inset 0 -2px 0 var(--accent);
+  box-shadow: var(--raise-shadow);
+}
+
+.chip-toggle:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 860px) {
@@ -940,18 +883,29 @@ onUnmounted(() => {
     top: 0;
     z-index: 20;
     margin: 0 -16px;
-    padding: 12px 16px 10px;
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    padding: 10px 16px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
   }
 
   .rail-inner {
-    gap: 10px;
+    gap: 9px;
+  }
+
+  .guide-btn.mobile-guide-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .desktop-guide-btn {
+    display: none;
   }
 
   .rail-nav {
     flex-direction: row;
+    max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -962,16 +916,17 @@ onUnmounted(() => {
 
   .nav-item {
     white-space: nowrap;
+    flex-shrink: 0;
     padding: 6px 11px;
-  }
-
-  .nav-item.active::before {
-    display: none;
   }
 
   .rail-foot {
     padding-top: 0;
     border-top: none;
+  }
+
+  .rail-foot:not(:has(.status-pill)) {
+    display: none;
   }
 }
 </style>

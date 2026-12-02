@@ -69,10 +69,14 @@ export function useItemActions(ctx: {
     return { title: t.title || url, url }
   })
 
-  function openAddBookmarkModal(parentId?: string, index?: number) {
+  function openCreateBookmarkModal(
+    mode: 'add-bookmark' | 'add-folder',
+    parentId?: string,
+    index?: number
+  ) {
     bookmarkModalFolders.value = bookmarksViewRef.value?.getFolders() ?? []
     bookmarkModal.value = {
-      mode: 'add-bookmark',
+      mode,
       title: '',
       url: '',
       parentId: parentId || bookmarksViewRef.value?.getDefaultFolderId() || '1',
@@ -81,15 +85,12 @@ export function useItemActions(ctx: {
     }
   }
 
+  function openAddBookmarkModal(parentId?: string, index?: number) {
+    openCreateBookmarkModal('add-bookmark', parentId, index)
+  }
+
   function openAddFolderModal(parentId?: string) {
-    bookmarkModalFolders.value = bookmarksViewRef.value?.getFolders() ?? []
-    bookmarkModal.value = {
-      mode: 'add-folder',
-      title: '',
-      url: '',
-      parentId: parentId || bookmarksViewRef.value?.getDefaultFolderId() || '1',
-      focusField: 'title',
-    }
+    openCreateBookmarkModal('add-folder', parentId)
   }
 
   function openEditBookmarkModal(
@@ -135,31 +136,22 @@ export function useItemActions(ctx: {
     const title = m.title.trim()
     if (!title) return
 
-    if (m.mode === 'add-bookmark') {
-      const url = normalizeBookmarkUrl(m.url)
-      if (!url) return
+    const isBookmark = m.mode === 'add-bookmark' || m.mode === 'edit-bookmark'
+    const url = isBookmark ? normalizeBookmarkUrl(m.url) : undefined
+    if (isBookmark && !url) return
+
+    if (m.mode === 'add-bookmark' || m.mode === 'add-folder') {
       await chrome.bookmarks
         .create({
           parentId: m.parentId,
           title,
-          url,
+          ...(url ? { url } : {}),
           ...(m.index !== undefined ? { index: m.index } : {}),
         })
         .catch(() => {})
       bookmarksViewRef.value?.expandFolder(m.parentId)
-    } else if (m.mode === 'add-folder') {
-      await chrome.bookmarks.create({ parentId: m.parentId, title }).catch(() => {})
-      bookmarksViewRef.value?.expandFolder(m.parentId)
-    } else if (m.mode === 'edit-bookmark' && m.nodeId) {
-      const url = normalizeBookmarkUrl(m.url)
-      if (!url) return
-      await chrome.bookmarks.update(m.nodeId, { title, url }).catch(() => {})
-      if (m.parentId && m.parentId !== m.originalParentId) {
-        await chrome.bookmarks.move(m.nodeId, { parentId: m.parentId }).catch(() => {})
-        bookmarksViewRef.value?.expandFolder(m.parentId)
-      }
-    } else if (m.mode === 'edit-folder' && m.nodeId) {
-      await chrome.bookmarks.update(m.nodeId, { title }).catch(() => {})
+    } else if (m.nodeId) {
+      await chrome.bookmarks.update(m.nodeId, url ? { title, url } : { title }).catch(() => {})
       if (m.parentId && m.parentId !== m.originalParentId) {
         await chrome.bookmarks.move(m.nodeId, { parentId: m.parentId }).catch(() => {})
         bookmarksViewRef.value?.expandFolder(m.parentId)
@@ -187,23 +179,16 @@ export function useItemActions(ctx: {
 
     switch (action) {
       case 'open':
-        if (url) {
-          if (menu.kind === 'bookmark') await recordRecentBookmark(url)
-          await win.openNewTabInActiveView(url, false)
-          if (isPopup) window.close()
-        }
-        return
       case 'open-bg':
-        if (url) {
-          if (menu.kind === 'bookmark') await recordRecentBookmark(url)
-          await win.openNewTabInActiveView(url, true)
-        }
-        return
       case 'open-in-group':
-        if (url && target !== undefined) {
+        if (url && (action !== 'open-in-group' || target !== undefined)) {
           if (menu.kind === 'bookmark') await recordRecentBookmark(url)
-          await win.openUrlInSpecificTarget(url, target, false)
-          if (isPopup) window.close()
+          if (action === 'open-in-group' && target !== undefined) {
+            await win.openTabInTarget(target, url, false)
+          } else {
+            await win.openNewTabInActiveView(url, action === 'open-bg')
+          }
+          if (isPopup && action !== 'open-bg') window.close()
         }
         return
       case 'copy-url':

@@ -107,7 +107,14 @@ async function openBrowserSyncSettings() {
             <strong>{{ formatSyncBytes(syncMeta.bytesInUse) }}</strong>
             <span>/ 100 KB</span>
           </div>
-          <div class="sync-meter-track">
+          <div
+            class="sync-meter-track"
+            role="progressbar"
+            aria-label="Browser sync storage usage"
+            :aria-valuenow="syncQuotaPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
             <span
               class="sync-meter-fill"
               :class="{ high: syncQuotaPercent >= 90 }"
@@ -214,18 +221,18 @@ async function openBrowserSyncSettings() {
   height: 9px;
   border-radius: 50%;
   background: var(--success);
-  box-shadow: 0 0 0 3px var(--success-soft);
+  border: 1.5px solid color-mix(in srgb, var(--success) 45%, var(--surface));
   flex-shrink: 0;
 }
 
 .sync-state-dot.paused {
   background: var(--text-muted);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-muted) 18%, transparent);
+  border-color: var(--border-strong);
 }
 
 .sync-state-dot.err {
   background: var(--danger);
-  box-shadow: 0 0 0 3px var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--surface));
 }
 
 .sync-headline-text {

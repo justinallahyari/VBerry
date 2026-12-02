@@ -8,6 +8,7 @@ import {
   type SearchBarPosition,
   type Settings,
 } from '@/shared/types'
+import { resolveBarPositions } from '@/shared/storage'
 
 const props = defineProps<{
   settings: Settings
@@ -30,20 +31,21 @@ const SEARCH_POSITIONS: ReadonlyArray<{ value: SearchBarPosition; label: string 
   { value: 'bottom', label: 'Bottom' },
 ]
 
-const effectiveDockPos = computed<PanelButtonsPosition>(() => {
-  const pos = props.settings.panelButtonsPosition
-  if (props.settings.combinePanelsAndGroups && (pos === 'left' || pos === 'right')) {
-    return 'top'
-  }
-  return pos
-})
+const LAYOUT_KEYS = [
+  'combinePanelsAndGroups',
+  'panelButtonsPosition',
+  'groupsBarPosition',
+  'searchBarPosition',
+  'panelBarSize',
+  'groupsBarSize',
+  'searchBarSize',
+  'density',
+  'hideUnifiedSearchInSidePanel',
+] as const satisfies ReadonlyArray<keyof Settings>
 
-const effectiveGroupsPos = computed<GroupsBarPosition>(() => {
-  if (props.settings.combinePanelsAndGroups) {
-    return effectiveDockPos.value
-  }
-  return props.settings.groupsBarPosition
-})
+const barPositions = computed(() => resolveBarPositions(props.settings))
+const effectiveDockPos = computed<PanelButtonsPosition>(() => barPositions.value.dockPos)
+const effectiveGroupsPos = computed<GroupsBarPosition>(() => barPositions.value.groupsPos)
 
 const isDockSide = computed(
   () =>
@@ -57,17 +59,8 @@ const isGroupsSide = computed(
     (effectiveGroupsPos.value === 'left' || effectiveGroupsPos.value === 'right')
 )
 
-const hasCustomLayout = computed(
-  () =>
-    props.settings.combinePanelsAndGroups !== DEFAULT_SETTINGS.combinePanelsAndGroups ||
-    props.settings.panelButtonsPosition !== DEFAULT_SETTINGS.panelButtonsPosition ||
-    props.settings.groupsBarPosition !== DEFAULT_SETTINGS.groupsBarPosition ||
-    props.settings.searchBarPosition !== DEFAULT_SETTINGS.searchBarPosition ||
-    props.settings.panelBarSize !== DEFAULT_SETTINGS.panelBarSize ||
-    props.settings.groupsBarSize !== DEFAULT_SETTINGS.groupsBarSize ||
-    props.settings.searchBarSize !== DEFAULT_SETTINGS.searchBarSize ||
-    props.settings.density !== DEFAULT_SETTINGS.density ||
-    props.settings.hideUnifiedSearchInSidePanel !== DEFAULT_SETTINGS.hideUnifiedSearchInSidePanel
+const hasCustomLayout = computed(() =>
+  LAYOUT_KEYS.some(k => props.settings[k] !== DEFAULT_SETTINGS[k])
 )
 
 function onToggleCombine(checked: boolean) {
@@ -117,17 +110,9 @@ function onSelectGroupsPos(pos: GroupsBarPosition) {
 }
 
 function resetLayout() {
-  emit('updateSettingsBatch', {
-    combinePanelsAndGroups: DEFAULT_SETTINGS.combinePanelsAndGroups,
-    panelButtonsPosition: DEFAULT_SETTINGS.panelButtonsPosition,
-    groupsBarPosition: DEFAULT_SETTINGS.groupsBarPosition,
-    searchBarPosition: DEFAULT_SETTINGS.searchBarPosition,
-    panelBarSize: DEFAULT_SETTINGS.panelBarSize,
-    groupsBarSize: DEFAULT_SETTINGS.groupsBarSize,
-    searchBarSize: DEFAULT_SETTINGS.searchBarSize,
-    density: DEFAULT_SETTINGS.density,
-    hideUnifiedSearchInSidePanel: DEFAULT_SETTINGS.hideUnifiedSearchInSidePanel,
-  })
+  const patch: Partial<Settings> = {}
+  for (const k of LAYOUT_KEYS) (patch as Record<string, unknown>)[k] = DEFAULT_SETTINGS[k]
+  emit('updateSettingsBatch', patch)
 }
 </script>
 
@@ -175,8 +160,10 @@ function resetLayout() {
             v-for="opt in EDGE_POSITIONS"
             :key="opt.value"
             type="button"
+            role="radio"
             class="seg-btn"
             :class="{ active: effectiveDockPos === opt.value }"
+            :aria-checked="effectiveDockPos === opt.value"
             @click="onSelectDockPos(opt.value)"
           >
             {{ opt.label }}
@@ -196,8 +183,10 @@ function resetLayout() {
             v-for="opt in EDGE_POSITIONS"
             :key="opt.value"
             type="button"
+            role="radio"
             class="seg-btn"
             :class="{ active: settings.groupsBarPosition === opt.value }"
+            :aria-checked="settings.groupsBarPosition === opt.value"
             @click="onSelectGroupsPos(opt.value)"
           >
             {{ opt.label }}
@@ -215,8 +204,10 @@ function resetLayout() {
             v-for="opt in SEARCH_POSITIONS"
             :key="opt.value"
             type="button"
+            role="radio"
             class="seg-btn"
             :class="{ active: settings.searchBarPosition === opt.value }"
+            :aria-checked="settings.searchBarPosition === opt.value"
             @click="emit('updateSetting', 'searchBarPosition', opt.value)"
           >
             {{ opt.label }}
@@ -233,6 +224,7 @@ function resetLayout() {
         <div class="range-wrap">
           <input
             type="range"
+            aria-label="Combined bar height"
             min="32"
             max="64"
             step="1"
@@ -262,6 +254,7 @@ function resetLayout() {
           <div class="range-wrap">
             <input
               type="range"
+              :aria-label="isDockSide ? 'Panel buttons bar width' : 'Panel buttons bar height'"
               min="32"
               max="72"
               step="1"
@@ -294,6 +287,7 @@ function resetLayout() {
           <div class="range-wrap">
             <input
               type="range"
+              :aria-label="isGroupsSide ? 'Tab groups bar width' : 'Tab groups bar height'"
               :min="isGroupsSide ? 38 : 30"
               :max="isGroupsSide ? 140 : 64"
               step="1"
@@ -319,6 +313,7 @@ function resetLayout() {
         <div class="range-wrap">
           <input
             type="range"
+            aria-label="Search bar height"
             min="30"
             max="64"
             step="1"
@@ -343,16 +338,20 @@ function resetLayout() {
         <div class="seg-group" role="radiogroup" aria-label="Row density">
           <button
             type="button"
+            role="radio"
             class="seg-btn"
             :class="{ active: settings.density === 'comfortable' }"
+            :aria-checked="settings.density === 'comfortable'"
             @click="emit('updateSetting', 'density', 'comfortable')"
           >
             Comfortable
           </button>
           <button
             type="button"
+            role="radio"
             class="seg-btn"
             :class="{ active: settings.density === 'compact' }"
+            :aria-checked="settings.density === 'compact'"
             @click="emit('updateSetting', 'density', 'compact')"
           >
             Compact
@@ -384,26 +383,3 @@ function resetLayout() {
     </div>
   </section>
 </template>
-
-<style scoped>
-.range-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.range-wrap input[type='range'] {
-  width: 146px;
-}
-
-.range-val {
-  min-width: 38px;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-</style>

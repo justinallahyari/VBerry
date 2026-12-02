@@ -335,37 +335,24 @@ export function useChromeWindow(hooks: {
     excludeIds?: Set<number>
   ): Promise<{ id: number | null; authoritative: boolean }> {
     const validIds = new Set(winTabs.map(t => t.id).filter((id): id is number => id !== undefined))
-    const direct = winTabs.find(t => t.active && t.id !== undefined && !excludeIds?.has(t.id))
+    const isValid = (t: chrome.tabs.Tab): t is chrome.tabs.Tab & { id: number } =>
+      t.id !== undefined && validIds.has(t.id) && !excludeIds?.has(t.id)
+
+    const direct = winTabs.find(t => t.active && isValid(t))
     if (direct?.id !== undefined) return { id: direct.id, authoritative: true }
 
-    try {
-      const activeInWin = await chrome.tabs.query({ windowId: windowId.value, active: true })
-      const match = activeInWin.find(
-        t => t.id !== undefined && validIds.has(t.id) && !excludeIds?.has(t.id)
-      )
-      if (match?.id !== undefined) return { id: match.id, authoritative: true }
-    } catch {
-      // Fallback below
-    }
-
-    try {
-      const win = await chrome.windows.get(windowId.value, { populate: true })
-      const match = win.tabs?.find(
-        t => t.active && t.id !== undefined && validIds.has(t.id) && !excludeIds?.has(t.id)
-      )
-      if (match?.id !== undefined) return { id: match.id, authoritative: true }
-    } catch {
-      // Fallback below
-    }
-
-    try {
-      const anyActive = await chrome.tabs.query({ active: true })
-      const match = anyActive.find(
-        t => t.id !== undefined && validIds.has(t.id) && !excludeIds?.has(t.id)
-      )
-      if (match?.id !== undefined) return { id: match.id, authoritative: true }
-    } catch {
-      // Fallback below
+    const probes: Array<() => Promise<chrome.tabs.Tab[] | undefined>> = [
+      () => chrome.tabs.query({ windowId: windowId.value, active: true }),
+      () => chrome.windows.get(windowId.value, { populate: true }).then(w => w.tabs?.filter(t => t.active)),
+      () => chrome.tabs.query({ active: true }),
+    ]
+    for (const probe of probes) {
+      try {
+        const match = (await probe())?.find(isValid)
+        if (match?.id !== undefined) return { id: match.id, authoritative: true }
+      } catch {
+        // Try next fallback probe
+      }
     }
 
     return pickActiveTabIdFromList(winTabs, activeTabId.value, excludeIds)
@@ -506,14 +493,6 @@ export function useChromeWindow(hooks: {
       }
     }
     await openTabInTarget(UNGROUPED_ID, url, background)
-  }
-
-  async function openUrlInSpecificTarget(
-    url: string,
-    target: number | SavedPanel,
-    background = false
-  ) {
-    await openTabInTarget(target, url, background)
   }
 
   function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
@@ -860,6 +839,6 @@ export function useChromeWindow(hooks: {
     mutateTreeMeta,
     selectView,
     openNewTabInActiveView,
-    openUrlInSpecificTarget,
+    openTabInTarget,
   }
 }

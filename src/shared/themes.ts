@@ -6,9 +6,7 @@ import type {
   ThemeColors,
 } from './types'
 
-export type ConcreteThemeId = PresetThemeId
-
-export interface ThemePalette extends ThemeColors {
+interface ThemePalette extends ThemeColors {
   id: string
   name: string
   tagline: string
@@ -20,7 +18,7 @@ export interface ThemePalette extends ThemeColors {
   isModifiedPreset?: boolean
 }
 
-export interface AutoThemeGroup {
+interface AutoThemeGroup {
   id: AutoThemeId
   name: string
   tag: string
@@ -29,7 +27,7 @@ export interface AutoThemeGroup {
   darkId: PresetThemeId
 }
 
-export interface ComputedAccentTokens {
+interface ComputedAccentTokens {
   accent: string
   accentHover: string
   accentSoft: string
@@ -450,7 +448,19 @@ export function resolveEffectiveThemeId(
   return prefersDark ? 'dark' : 'light'
 }
 
-export interface VisualThemeSettings {
+export function getCustomThemePalette(ct: CustomTheme): ThemePalette {
+  return deriveThemePaletteFromColors(
+    {
+      id: ct.id,
+      name: ct.name || 'Custom theme',
+      tagline: `Custom ${ct.scheme === 'dark' ? 'dark' : 'light'} theme`,
+      isCustom: true,
+    },
+    ct
+  )
+}
+
+interface VisualThemeSettings {
   theme: string
   customThemes?: CustomTheme[]
   themeOverrides?: Record<string, Partial<ThemeColors>>
@@ -462,20 +472,19 @@ export function resolveThemePalette(
 ): ThemePalette {
   const customList = Array.isArray(settings.customThemes) ? settings.customThemes : []
   const customHit = customList.find(c => c && c.id === settings.theme)
-  if (customHit) {
-    return deriveThemePaletteFromColors(
-      {
-        id: customHit.id,
-        name: customHit.name || 'Custom theme',
-        tagline: `Custom ${customHit.scheme === 'dark' ? 'dark' : 'light'} theme`,
-        isCustom: true,
-      },
-      customHit
-    )
-  }
+  if (customHit) return getCustomThemePalette(customHit)
   const presetId = resolveEffectiveThemeId(settings.theme, prefersDark)
   return getEffectivePresetPalette(presetId, settings.themeOverrides)
 }
+
+function contrastRatio(lumA: number, lumB: number): number {
+  const hi = Math.max(lumA, lumB)
+  const lo = Math.min(lumA, lumB)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+const DARK_INK_HEX = '#14161d'
+const DARK_INK_LUM = relativeLuminance([0x14, 0x16, 0x1d])
 
 export function computeAccentTokens(
   palette: Pick<ThemePalette, 'bg' | 'defaultAccent' | 'scheme'>
@@ -494,7 +503,8 @@ export function computeAccentTokens(
   const accentSoft = `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, ${softAlpha})`
 
   const lum = relativeLuminance(accentRgb)
-  const accentText = lum > 0.36 ? '#14161d' : '#ffffff'
+  const accentText =
+    contrastRatio(lum, DARK_INK_LUM) >= contrastRatio(lum, 1) ? DARK_INK_HEX : '#ffffff'
 
   const bgActive = mixRgb(bgRgb, accentRgb, isDark ? 0.16 : 0.1)
   const bgSelected = mixRgb(bgRgb, accentRgb, isDark ? 0.21 : 0.14)
@@ -514,7 +524,7 @@ let lastAppliedSettings: VisualThemeSettings = {
   theme: 'auto',
 }
 
-function prefersDarkScheme(): boolean {
+export function prefersDarkScheme(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&

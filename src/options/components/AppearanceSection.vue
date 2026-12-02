@@ -11,11 +11,12 @@ import {
 import {
   applyVisualTheme,
   AUTO_THEME_GROUPS,
-  deriveThemePaletteFromColors,
+  getCustomThemePalette,
   getEffectivePresetPalette,
   isAutoThemeId,
   normalizeHex,
   parseHexRgb,
+  prefersDarkScheme,
   resolveEffectiveThemeId,
   resolveThemePalette,
   THEME_ORDER,
@@ -46,17 +47,72 @@ const THEME_COLOR_FIELDS: ReadonlyArray<{ key: keyof Omit<ThemeColors, 'scheme'>
   { key: 'defaultAccent', label: 'Signal accent' },
 ]
 
-const systemPrefersDark = () =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-color-scheme: dark)').matches
+const SIZE_SLIDERS: ReadonlyArray<{
+  key: 'fontSize' | 'iconSize' | 'uiIconSize' | 'tabControlIconSize'
+  label: string
+  desc: string
+  min: number
+  max: number
+}> = [
+  {
+    key: 'fontSize',
+    label: 'Text size',
+    desc: 'Font size in the side panel and Quick Search popup.',
+    min: 10,
+    max: 20,
+  },
+  {
+    key: 'iconSize',
+    label: 'Site icon size',
+    desc: 'Favicon size on regular and pinned tabs.',
+    min: 12,
+    max: 28,
+  },
+  {
+    key: 'uiIconSize',
+    label: 'Panel button size',
+    desc: 'Icon size for the panel buttons in the side panel and Quick Search bar.',
+    min: 14,
+    max: 26,
+  },
+  {
+    key: 'tabControlIconSize',
+    label: 'Close & fold icon size',
+    desc: 'Close button and branch chevron size on each tab row.',
+    min: 8,
+    max: 20,
+  },
+]
 
-const hasCustomSizing = computed(
-  () =>
-    props.settings.fontSize !== DEFAULT_SETTINGS.fontSize ||
-    props.settings.iconSize !== DEFAULT_SETTINGS.iconSize ||
-    props.settings.uiIconSize !== DEFAULT_SETTINGS.uiIconSize ||
-    props.settings.tabControlIconSize !== DEFAULT_SETTINGS.tabControlIconSize
+const BEHAVIOR_TOGGLES: ReadonlyArray<{
+  key: 'autoNestChildTabs' | 'showTabCounts' | 'autoCollapseInactiveGroups' | 'confirmCloseGroup'
+  label: string
+  desc: string
+}> = [
+  {
+    key: 'autoNestChildTabs',
+    label: 'Nest child tabs under their opener',
+    desc: 'Links opened from a page automatically indent underneath it.',
+  },
+  {
+    key: 'showTabCounts',
+    label: 'Show tab counts on group tabs',
+    desc: 'Display the number of open tabs next to each group name.',
+  },
+  {
+    key: 'autoCollapseInactiveGroups',
+    label: 'Collapse inactive groups in browser tab bar',
+    desc: "Automatically collapse native Chrome tab groups you aren't viewing.",
+  },
+  {
+    key: 'confirmCloseGroup',
+    label: 'Confirm before closing all tabs in a group',
+    desc: 'Ask before closing multiple tabs from a group menu.',
+  },
+]
+
+const hasCustomSizing = computed(() =>
+  SIZE_SLIDERS.some(s => props.settings[s.key] !== DEFAULT_SETTINGS[s.key])
 )
 
 const autoThemeCards = computed(() =>
@@ -73,29 +129,21 @@ const autoThemeCards = computed(() =>
   })
 )
 
-const themeCards = computed(() =>
-  THEME_ORDER.map(id => {
+const paletteCards = computed(() => [
+  ...THEME_ORDER.map(id => {
     const p = getEffectivePresetPalette(id, props.settings.themeOverrides)
-    return { ...p, previewAccent: p.defaultAccent }
-  })
-)
+    return {
+      ...p,
+      tag: `${p.scheme === 'dark' ? 'Dark' : 'Light'}${p.isModifiedPreset ? ' (Edited)' : ''}`,
+    }
+  }),
+  ...(props.settings.customThemes ?? []).map(ct => ({
+    ...getCustomThemePalette(ct),
+    tag: 'Custom',
+  })),
+])
 
-const customThemeCards = computed(() =>
-  (props.settings.customThemes ?? []).map(ct => {
-    const p = deriveThemePaletteFromColors(
-      {
-        id: ct.id,
-        name: ct.name || 'Custom theme',
-        tagline: `Custom ${ct.scheme} theme`,
-        isCustom: true,
-      },
-      ct
-    )
-    return { ...p, previewAccent: p.defaultAccent }
-  })
-)
-
-const activePalette = computed(() => resolveThemePalette(props.settings, systemPrefersDark()))
+const activePalette = computed(() => resolveThemePalette(props.settings, prefersDarkScheme()))
 
 const activeCustomTheme = computed<CustomTheme | null>(
   () => props.settings.customThemes.find(t => t.id === props.settings.theme) ?? null
@@ -111,23 +159,14 @@ const editablePresetId = computed<PresetThemeId>(() => {
       ? activeAutoGroup.value.darkId
       : activeAutoGroup.value.lightId
   }
-  return resolveEffectiveThemeId(props.settings.theme, systemPrefersDark())
+  return resolveEffectiveThemeId(props.settings.theme, prefersDarkScheme())
 })
 
-const editablePalette = computed(() => {
-  if (activeCustomTheme.value) {
-    return deriveThemePaletteFromColors(
-      {
-        id: activeCustomTheme.value.id,
-        name: activeCustomTheme.value.name || 'Custom theme',
-        tagline: 'Custom theme',
-        isCustom: true,
-      },
-      activeCustomTheme.value
-    )
-  }
-  return getEffectivePresetPalette(editablePresetId.value, props.settings.themeOverrides)
-})
+const editablePalette = computed(() =>
+  activeCustomTheme.value
+    ? getCustomThemePalette(activeCustomTheme.value)
+    : getEffectivePresetPalette(editablePresetId.value, props.settings.themeOverrides)
+)
 
 let colorSaveTimer: ReturnType<typeof setTimeout> | undefined
 function scheduleThemeSettingsSave(patch: Partial<Settings>, msg = 'Theme updated') {
@@ -139,16 +178,23 @@ function scheduleThemeSettingsSave(patch: Partial<Settings>, msg = 'Theme update
   }, 120)
 }
 
+async function commitThemePatch(patch: Partial<Settings>, msg: string) {
+  emit('patchLocalSettings', patch)
+  applyVisualTheme({ ...props.settings, ...patch })
+  await saveSettings(patch)
+  emit('status', msg)
+}
+
 function selectTheme(id: ThemeId) {
   if (isAutoThemeId(id)) {
-    autoEditVariant.value = systemPrefersDark() ? 'dark' : 'light'
+    autoEditVariant.value = prefersDarkScheme() ? 'dark' : 'light'
   }
   emit('updateSetting', 'theme', id)
 }
 
 function toggleThemeEditor() {
   if (!themeEditorOpen.value && isAutoThemeId(props.settings.theme)) {
-    autoEditVariant.value = systemPrefersDark() ? 'dark' : 'light'
+    autoEditVariant.value = prefersDarkScheme() ? 'dark' : 'light'
   }
   themeEditorOpen.value = !themeEditorOpen.value
 }
@@ -168,29 +214,24 @@ async function createCustomThemeFromCurrent() {
     textMuted: src.textMuted,
     defaultAccent: src.defaultAccent,
   }
-  const patch: Partial<Settings> = {
-    customThemes: [...props.settings.customThemes, created],
-    theme: created.id,
-  }
-  emit('patchLocalSettings', patch)
   themeEditorOpen.value = true
-  applyVisualTheme({ ...props.settings, ...patch })
-  await saveSettings(patch)
-  emit('status', 'Custom theme created')
+  await commitThemePatch(
+    { customThemes: [...props.settings.customThemes, created], theme: created.id },
+    'Custom theme created'
+  )
 }
 
 async function deleteActiveCustomTheme() {
   const cur = activeCustomTheme.value
   if (!cur) return
   const fallbackTheme: ThemeId = props.vivaldiDetected ? 'vivaldi' : 'auto'
-  const patch: Partial<Settings> = {
-    customThemes: props.settings.customThemes.filter(t => t.id !== cur.id),
-    theme: fallbackTheme,
-  }
-  emit('patchLocalSettings', patch)
-  applyVisualTheme({ ...props.settings, ...patch })
-  await saveSettings(patch)
-  emit('status', 'Custom theme removed')
+  await commitThemePatch(
+    {
+      customThemes: props.settings.customThemes.filter(t => t.id !== cur.id),
+      theme: fallbackTheme,
+    },
+    'Custom theme removed'
+  )
 }
 
 function updateCustomThemeName(name: string) {
@@ -202,43 +243,33 @@ function updateCustomThemeName(name: string) {
   scheduleThemeSettingsSave({ customThemes: nextCustom })
 }
 
-function updateEditableThemeScheme(scheme: 'light' | 'dark') {
+function updateEditableThemeField(patch: Partial<ThemeColors>) {
   if (activeCustomTheme.value) {
     const curId = activeCustomTheme.value.id
     const nextCustom = props.settings.customThemes.map(t =>
-      t.id === curId ? { ...t, scheme } : t
+      t.id === curId ? { ...t, ...patch } : t
     )
     scheduleThemeSettingsSave({ customThemes: nextCustom })
     return
   }
   const pid = editablePresetId.value
-  const nextOverrides = {
-    ...props.settings.themeOverrides,
-    [pid]: { ...(props.settings.themeOverrides[pid] ?? {}), scheme },
-  }
-  scheduleThemeSettingsSave({ themeOverrides: nextOverrides })
+  scheduleThemeSettingsSave({
+    themeOverrides: {
+      ...props.settings.themeOverrides,
+      [pid]: { ...(props.settings.themeOverrides[pid] ?? {}), ...patch },
+    },
+  })
+}
+
+function updateEditableThemeScheme(scheme: 'light' | 'dark') {
+  updateEditableThemeField({ scheme })
 }
 
 function updateEditableThemeColor(key: keyof Omit<ThemeColors, 'scheme'>, rawValue: string) {
   const trimmed = rawValue.trim()
   if (!parseHexRgb(trimmed)) return
   const hex = normalizeHex(trimmed, editablePalette.value[key])
-
-  if (activeCustomTheme.value) {
-    const curId = activeCustomTheme.value.id
-    const nextCustom = props.settings.customThemes.map(t =>
-      t.id === curId ? { ...t, [key]: hex } : t
-    )
-    scheduleThemeSettingsSave({ customThemes: nextCustom })
-    return
-  }
-
-  const pid = editablePresetId.value
-  const nextOverrides = {
-    ...props.settings.themeOverrides,
-    [pid]: { ...(props.settings.themeOverrides[pid] ?? {}), [key]: hex },
-  }
-  scheduleThemeSettingsSave({ themeOverrides: nextOverrides })
+  updateEditableThemeField({ [key]: hex })
 }
 
 async function resetPresetCustomization() {
@@ -246,20 +277,12 @@ async function resetPresetCustomization() {
   if (!props.settings.themeOverrides[pid]) return
   const nextOverrides = { ...props.settings.themeOverrides }
   delete nextOverrides[pid]
-  const patch: Partial<Settings> = { themeOverrides: nextOverrides }
-  emit('patchLocalSettings', patch)
-  applyVisualTheme({ ...props.settings, ...patch })
-  await saveSettings(patch)
-  emit('status', 'Preset reset')
+  await commitThemePatch({ themeOverrides: nextOverrides }, 'Preset reset')
 }
 
 async function resetSizing() {
-  const patch: Partial<Settings> = {
-    fontSize: DEFAULT_SETTINGS.fontSize,
-    iconSize: DEFAULT_SETTINGS.iconSize,
-    uiIconSize: DEFAULT_SETTINGS.uiIconSize,
-    tabControlIconSize: DEFAULT_SETTINGS.tabControlIconSize,
-  }
+  const patch: Partial<Settings> = {}
+  for (const s of SIZE_SLIDERS) patch[s.key] = DEFAULT_SETTINGS[s.key]
   emit('patchLocalSettings', patch)
   await saveSettings(patch)
   emit('status', 'Sizes reset')
@@ -309,8 +332,10 @@ onUnmounted(() => {
             v-for="ag in autoThemeCards"
             :key="ag.id"
             type="button"
+            role="radio"
             class="theme-card"
             :class="{ selected: settings.theme === ag.id }"
+            :aria-checked="settings.theme === ag.id"
             :title="ag.tagline"
             @click="selectTheme(ag.id)"
           >
@@ -343,23 +368,25 @@ onUnmounted(() => {
           </button>
 
           <button
-            v-for="tc in themeCards"
+            v-for="tc in paletteCards"
             :key="tc.id"
             type="button"
+            role="radio"
             class="theme-card"
             :class="{ selected: settings.theme === tc.id }"
+            :aria-checked="settings.theme === tc.id"
             :title="tc.tagline"
             @click="selectTheme(tc.id)"
           >
             <div class="tc-preview" :style="{ background: tc.bg, borderColor: tc.border }">
               <div class="tc-top" :style="{ background: tc.bgSubtle, borderColor: tc.border }">
                 <span class="tc-pill" :style="{ background: tc.surface }" />
-                <span class="tc-dot" :style="{ background: tc.previewAccent }" />
+                <span class="tc-dot" :style="{ background: tc.defaultAccent }" />
               </div>
               <div class="tc-body">
                 <div
                   class="tc-active-line"
-                  :style="{ background: tc.surface, borderLeftColor: tc.previewAccent }"
+                  :style="{ background: tc.surface, borderLeftColor: tc.defaultAccent }"
                 >
                   <span class="tc-ink" :style="{ background: tc.text }" />
                 </div>
@@ -370,41 +397,7 @@ onUnmounted(() => {
             </div>
             <div class="tc-meta">
               <span class="tc-name">{{ tc.name }}</span>
-              <span class="tc-tag">
-                {{ tc.scheme === 'dark' ? 'Dark' : 'Light' }}{{ tc.isModifiedPreset ? ' (Edited)' : '' }}
-              </span>
-            </div>
-          </button>
-
-          <button
-            v-for="ct in customThemeCards"
-            :key="ct.id"
-            type="button"
-            class="theme-card"
-            :class="{ selected: settings.theme === ct.id }"
-            :title="ct.tagline"
-            @click="selectTheme(ct.id)"
-          >
-            <div class="tc-preview" :style="{ background: ct.bg, borderColor: ct.border }">
-              <div class="tc-top" :style="{ background: ct.bgSubtle, borderColor: ct.border }">
-                <span class="tc-pill" :style="{ background: ct.surface }" />
-                <span class="tc-dot" :style="{ background: ct.previewAccent }" />
-              </div>
-              <div class="tc-body">
-                <div
-                  class="tc-active-line"
-                  :style="{ background: ct.surface, borderLeftColor: ct.previewAccent }"
-                >
-                  <span class="tc-ink" :style="{ background: ct.text }" />
-                </div>
-                <div class="tc-muted-line">
-                  <span class="tc-ink muted" :style="{ background: ct.textMuted }" />
-                </div>
-              </div>
-            </div>
-            <div class="tc-meta">
-              <span class="tc-name">{{ ct.name }}</span>
-              <span class="tc-tag">Custom</span>
+              <span class="tc-tag">{{ tc.tag }}</span>
             </div>
           </button>
         </div>
@@ -433,16 +426,20 @@ onUnmounted(() => {
                 >
                   <button
                     type="button"
+                    role="radio"
                     class="seg-btn"
                     :class="{ active: autoEditVariant === 'light' }"
+                    :aria-checked="autoEditVariant === 'light'"
                     @click="autoEditVariant = 'light'"
                   >
                     Light variant
                   </button>
                   <button
                     type="button"
+                    role="radio"
                     class="seg-btn"
                     :class="{ active: autoEditVariant === 'dark' }"
+                    :aria-checked="autoEditVariant === 'dark'"
                     @click="autoEditVariant = 'dark'"
                   >
                     Dark variant
@@ -455,16 +452,20 @@ onUnmounted(() => {
               <div class="seg-group" role="radiogroup" aria-label="Color scheme">
                 <button
                   type="button"
+                  role="radio"
                   class="seg-btn"
                   :class="{ active: editablePalette.scheme === 'light' }"
+                  :aria-checked="editablePalette.scheme === 'light'"
                   @click="updateEditableThemeScheme('light')"
                 >
                   Light
                 </button>
                 <button
                   type="button"
+                  role="radio"
                   class="seg-btn"
                   :class="{ active: editablePalette.scheme === 'dark' }"
+                  :aria-checked="editablePalette.scheme === 'dark'"
                   @click="updateEditableThemeScheme('dark')"
                 >
                   Dark
@@ -531,153 +532,37 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="setting-row">
+      <div v-for="slider in SIZE_SLIDERS" :key="slider.key" class="setting-row">
         <div>
-          <div class="label">Text size</div>
-          <div class="desc">Font size in the side panel and Quick Search popup.</div>
+          <div class="label">{{ slider.label }}</div>
+          <div class="desc">{{ slider.desc }}</div>
         </div>
         <div class="range-wrap">
           <input
             type="range"
-            min="10"
-            max="20"
+            :aria-label="slider.label"
+            :min="slider.min"
+            :max="slider.max"
             step="1"
-            :value="settings.fontSize"
+            :value="settings[slider.key]"
             @input="
-              emit('updateSetting', 'fontSize', Number(($event.target as HTMLInputElement).value))
+              emit('updateSetting', slider.key, Number(($event.target as HTMLInputElement).value))
             "
           />
-          <span class="range-val">{{ settings.fontSize }}px</span>
+          <span class="range-val">{{ settings[slider.key] }}px</span>
         </div>
       </div>
 
-      <div class="setting-row">
+      <label v-for="toggle in BEHAVIOR_TOGGLES" :key="toggle.key" class="setting-row check-row">
         <div>
-          <div class="label">Site icon size</div>
-          <div class="desc">Favicon size on regular and pinned tabs.</div>
-        </div>
-        <div class="range-wrap">
-          <input
-            type="range"
-            min="12"
-            max="28"
-            step="1"
-            :value="settings.iconSize"
-            @input="
-              emit('updateSetting', 'iconSize', Number(($event.target as HTMLInputElement).value))
-            "
-          />
-          <span class="range-val">{{ settings.iconSize }}px</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="label">Panel button size</div>
-          <div class="desc">Icon size for the panel buttons in the side panel and Quick Search bar.</div>
-        </div>
-        <div class="range-wrap">
-          <input
-            type="range"
-            min="14"
-            max="26"
-            step="1"
-            :value="settings.uiIconSize"
-            @input="
-              emit('updateSetting', 'uiIconSize', Number(($event.target as HTMLInputElement).value))
-            "
-          />
-          <span class="range-val">{{ settings.uiIconSize }}px</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="label">Close &amp; fold icon size</div>
-          <div class="desc">Close button and branch chevron size on each tab row.</div>
-        </div>
-        <div class="range-wrap">
-          <input
-            type="range"
-            min="8"
-            max="20"
-            step="1"
-            :value="settings.tabControlIconSize"
-            @input="
-              emit(
-                'updateSetting',
-                'tabControlIconSize',
-                Number(($event.target as HTMLInputElement).value)
-              )
-            "
-          />
-          <span class="range-val">{{ settings.tabControlIconSize }}px</span>
-        </div>
-      </div>
-
-      <label class="setting-row check-row">
-        <div>
-          <div class="label">Nest child tabs under their opener</div>
-          <div class="desc">Links opened from a page automatically indent underneath it.</div>
+          <div class="label">{{ toggle.label }}</div>
+          <div class="desc">{{ toggle.desc }}</div>
         </div>
         <input
           type="checkbox"
           class="vb-switch"
-          :checked="settings.autoNestChildTabs"
-          @change="
-            emit('updateSetting', 'autoNestChildTabs', ($event.target as HTMLInputElement).checked)
-          "
-        />
-      </label>
-
-      <label class="setting-row check-row">
-        <div>
-          <div class="label">Show tab counts on group tabs</div>
-          <div class="desc">Display the number of open tabs next to each group name.</div>
-        </div>
-        <input
-          type="checkbox"
-          class="vb-switch"
-          :checked="settings.showTabCounts"
-          @change="
-            emit('updateSetting', 'showTabCounts', ($event.target as HTMLInputElement).checked)
-          "
-        />
-      </label>
-
-      <label class="setting-row check-row">
-        <div>
-          <div class="label">Collapse inactive groups in browser tab bar</div>
-          <div class="desc">
-            Automatically collapse native Chrome tab groups you aren't viewing.
-          </div>
-        </div>
-        <input
-          type="checkbox"
-          class="vb-switch"
-          :checked="settings.autoCollapseInactiveGroups"
-          @change="
-            emit(
-              'updateSetting',
-              'autoCollapseInactiveGroups',
-              ($event.target as HTMLInputElement).checked
-            )
-          "
-        />
-      </label>
-
-      <label class="setting-row check-row">
-        <div>
-          <div class="label">Confirm before closing all tabs in a group</div>
-          <div class="desc">Ask before closing multiple tabs from a group menu.</div>
-        </div>
-        <input
-          type="checkbox"
-          class="vb-switch"
-          :checked="settings.confirmCloseGroup"
-          @change="
-            emit('updateSetting', 'confirmCloseGroup', ($event.target as HTMLInputElement).checked)
-          "
+          :checked="settings[toggle.key]"
+          @change="emit('updateSetting', toggle.key, ($event.target as HTMLInputElement).checked)"
         />
       </label>
 
@@ -721,6 +606,11 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
+}
+
+.theme-block-head > div:first-child {
+  flex: 1;
+  min-width: min(220px, 100%);
 }
 
 .theme-head-actions {
@@ -889,8 +779,9 @@ onUnmounted(() => {
 }
 
 .theme-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent), var(--raise-shadow);
+  padding: 7px;
+  border: 2px solid var(--accent);
+  box-shadow: var(--raise-shadow-hover);
   background: var(--surface);
 }
 
@@ -1039,31 +930,6 @@ onUnmounted(() => {
 
 .vivaldi-note-sub {
   opacity: 0.85;
-}
-
-.range-wrap {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.range-wrap input[type='range'] {
-  width: 136px;
-}
-
-.range-val {
-  min-width: 44px;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 780px) {

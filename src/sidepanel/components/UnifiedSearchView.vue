@@ -3,13 +3,19 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ChromeGroupColor, SavedPanel, Settings } from '@/shared/types'
 import { getChromeFaviconUrl, loadRecentBookmarkUrls, STORAGE_KEYS } from '@/shared/storage'
 import { formatClockTime, getTabFaviconUrl, shortHost } from '@/shared/format'
-import { historyStartTime, rankSearchItems } from '@/shared/search'
+import {
+  historyStartTime,
+  rankBookmarkResults,
+  rankHistoryResults,
+  rankSearchItems,
+} from '@/shared/search'
 import {
   flattenBookmarkLinks,
   searchNonTrashBookmarks,
   stripTrashFolders,
 } from '@/shared/bookmarks'
 import { UNGROUPED_ID } from '@/shared/groups'
+import SiteFavicon from './SiteFavicon.vue'
 
 const props = defineProps<{
   query: string
@@ -29,6 +35,7 @@ const emit = defineEmits<{
   tabContextMenu: [tab: chrome.tabs.Tab, e: MouseEvent]
   bookmarkContextMenu: [node: chrome.bookmarks.BookmarkTreeNode, e: MouseEvent]
   historyContextMenu: [item: chrome.history.HistoryItem, e: MouseEvent]
+  resultCount: [count: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -118,13 +125,7 @@ async function loadExternalSources() {
     wantBookmarks
       ? q
         ? searchNonTrashBookmarks(q)
-            .then(hits =>
-              rankSearchItems(
-                hits.filter(h => Boolean(h.url)),
-                q,
-                h => ({ title: h.title, url: h.url, tieBreaker: h.dateAdded ?? 0 })
-              ).slice(0, 25)
-            )
+            .then(hits => rankBookmarkResults(hits, q).slice(0, 25))
             .catch(() => [])
         : loadRecentBookmarks()
       : Promise.resolve([]),
@@ -133,13 +134,7 @@ async function loadExternalSources() {
           .search({ text: q, maxResults: q ? 60 : 20, startTime })
           .then(hits => {
             const withUrl = hits.filter(h => Boolean(h.url))
-            return q
-              ? rankSearchItems(withUrl, q, h => ({
-                  title: h.title,
-                  url: h.url,
-                  tieBreaker: (h.visitCount ?? 0) * 1000 + (h.lastVisitTime ?? 0) / 1e9,
-                })).slice(0, 25)
-              : withUrl.slice(0, 20)
+            return q ? rankHistoryResults(withUrl, q).slice(0, 25) : withUrl.slice(0, 20)
           })
           .catch(() => [])
       : Promise.resolve([]),
@@ -203,6 +198,12 @@ function activateIndex(index: number): { kind: 'tab'; tabId: number } | { kind: 
 defineExpose({ getResultCount, activateIndex, reload: loadExternalSources })
 
 watch(
+  () => flatRows.value.length,
+  len => emit('resultCount', len),
+  { immediate: true }
+)
+
+watch(
   () => props.activeIndex,
   async idx => {
     if (idx === undefined || idx < 0) return
@@ -251,7 +252,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="list-view">
+  <div ref="containerRef" class="list-view" role="listbox" aria-label="Search results">
     <template v-if="tabResults.length">
       <div class="section-label">
         <span>{{ isSearching ? 'Open tabs' : 'Recent tabs' }}</span>
@@ -262,6 +263,8 @@ onUnmounted(() => {
         v-for="(tab, i) in tabResults"
         :key="`t_${tab.id}`"
         :data-row-idx="i"
+        role="option"
+        :aria-selected="activeIndex === i"
         class="row"
         :class="{
           active: isTabActive(tab),
@@ -272,25 +275,7 @@ onUnmounted(() => {
         @mousedown.left="tab.id !== undefined && emit('activateTab', tab.id, $event)"
         @contextmenu.prevent="emit('tabContextMenu', tab, $event)"
       >
-        <img
-          v-if="getTabFaviconUrl(tab)"
-          class="fav"
-          :src="getTabFaviconUrl(tab)"
-          alt=""
-        />
-        <svg v-else class="fav-fallback" viewBox="0 0 16 16" aria-hidden="true">
-          <rect
-            x="2.5"
-            y="2.5"
-            width="11"
-            height="11"
-            rx="2.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-          />
-          <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-        </svg>
+        <SiteFavicon class="fav" :src="getTabFaviconUrl(tab)" />
         <span class="title">{{ tab.title || tab.url || 'New tab' }}</span>
         <span v-if="shortHost(tab.url || tab.pendingUrl)" class="host">
           {{ shortHost(tab.url || tab.pendingUrl) }}
@@ -321,6 +306,8 @@ onUnmounted(() => {
         v-for="(node, i) in bookmarkResults"
         :key="`b_${node.id}`"
         :data-row-idx="bookmarkOffset + i"
+        role="option"
+        :aria-selected="activeIndex === bookmarkOffset + i"
         class="row"
         :class="{ 'search-focus': activeIndex === bookmarkOffset + i }"
         :title="node.url"
@@ -328,7 +315,7 @@ onUnmounted(() => {
         @auxclick.middle.prevent="node.url && emit('openBookmarkUrl', node.url, true)"
         @contextmenu.prevent="emit('bookmarkContextMenu', node, $event)"
       >
-        <img class="fav" :src="getChromeFaviconUrl(node.url, 32)" alt="" />
+        <SiteFavicon class="fav" :src="getChromeFaviconUrl(node.url, 32)" />
         <span class="title">{{ node.title || node.url }}</span>
         <span v-if="shortHost(node.url)" class="host">{{ shortHost(node.url) }}</span>
         <kbd v-if="activeIndex === bookmarkOffset + i" class="action-kbd" aria-hidden="true">
@@ -347,6 +334,8 @@ onUnmounted(() => {
         v-for="(item, i) in historyResults"
         :key="`h_${item.id}`"
         :data-row-idx="historyOffset + i"
+        role="option"
+        :aria-selected="activeIndex === historyOffset + i"
         class="row"
         :class="{ 'search-focus': activeIndex === historyOffset + i }"
         :title="item.url"
@@ -354,7 +343,7 @@ onUnmounted(() => {
         @auxclick.middle.prevent="item.url && emit('openHistoryUrl', item.url, true)"
         @contextmenu.prevent="emit('historyContextMenu', item, $event)"
       >
-        <img class="fav" :src="getChromeFaviconUrl(item.url, 32)" alt="" />
+        <SiteFavicon class="fav" :src="getChromeFaviconUrl(item.url, 32)" />
         <span class="title">{{ item.title || item.url }}</span>
         <span v-if="shortHost(item.url)" class="host">{{ shortHost(item.url) }}</span>
         <span class="time">{{ formatClockTime(item.lastVisitTime) }}</span>
@@ -454,12 +443,12 @@ onUnmounted(() => {
 
 .row.search-focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
-  background: var(--surface);
+  box-shadow: var(--raise-shadow);
+  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
 }
 
 .row.active.search-focus {
-  background: color-mix(in srgb, var(--bg-active) 70%, var(--surface));
+  background: color-mix(in srgb, var(--bg-active) 84%, var(--surface));
 }
 
 .fav {

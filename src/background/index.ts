@@ -60,20 +60,26 @@ chrome.windows?.onCreated?.addListener(win => {
   }
 })
 
-chrome.windows?.onFocusChanged?.addListener(winId => {
+function trackWindowType(winId: number, seq?: number): void {
   if (typeof winId !== 'number' || winId < 0) return
-  const seq = ++focusSeq
   void chrome.windows
-    .get(winId)
+    ?.get?.(winId)
     .then(win => {
       if (win.type === 'normal') {
         nonNormalWindowIds.delete(winId)
-        if (seq === focusSeq) lastFocusedWindowId = winId
+        if (seq !== undefined ? seq === focusSeq : win.focused) {
+          lastFocusedWindowId = winId
+        }
       } else {
         nonNormalWindowIds.add(winId)
       }
     })
     .catch(() => {})
+}
+
+chrome.windows?.onFocusChanged?.addListener(winId => {
+  if (typeof winId !== 'number' || winId < 0) return
+  trackWindowType(winId, ++focusSeq)
 })
 
 chrome.windows?.onRemoved?.addListener(winId => {
@@ -109,19 +115,17 @@ chrome.windows?.onRemoved?.addListener(winId => {
 })
 
 chrome.tabs.onActivated.addListener(info => {
-  if (info.windowId < 0) return
-  void chrome.windows
-    ?.get?.(info.windowId)
-    .then(win => {
-      if (win.type === 'normal') {
-        nonNormalWindowIds.delete(info.windowId)
-        if (win.focused) lastFocusedWindowId = info.windowId
-      } else {
-        nonNormalWindowIds.add(info.windowId)
-      }
-    })
-    .catch(() => {})
+  trackWindowType(info.windowId)
 })
+
+function openSidePanelSync(
+  tab: chrome.tabs.Tab | undefined,
+  syncWinId?: number
+): Promise<void> | undefined {
+  if (syncWinId !== undefined) return chrome.sidePanel?.open?.({ windowId: syncWinId })
+  if (tab?.id !== undefined) return chrome.sidePanel?.open?.({ tabId: tab.id })
+  return chrome.sidePanel?.open?.({ windowId: chrome.windows?.WINDOW_ID_CURRENT ?? -2 })
+}
 
 function resolveSyncWindowId(tab?: chrome.tabs.Tab): number | undefined {
   if (
@@ -474,16 +478,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const id = String(info.menuItemId)
   if (id === MENU_OPEN_SIDEPANEL_ID) {
     // Must be called synchronously inside user-gesture handler to preserve Chrome's user gesture
-    const winId = resolveSyncWindowId(tab)
-    if (winId !== undefined) {
-      void chrome.sidePanel?.open?.({ windowId: winId }).catch(() => {})
-    } else if (tab?.id !== undefined) {
-      void chrome.sidePanel?.open?.({ tabId: tab.id }).catch(() => {})
-    } else {
-      void chrome.sidePanel
-        ?.open?.({ windowId: chrome.windows?.WINDOW_ID_CURRENT ?? -2 })
-        .catch(() => {})
-    }
+    void openSidePanelSync(tab, resolveSyncWindowId(tab))?.catch(() => {})
     return
   }
 
@@ -573,9 +568,7 @@ chrome.tabs.onCreated.addListener(async tab => {
   }
 })
 
-chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
-  // Never tear down treeMeta or overwrite lastSession while a window/browser is closing
-  if (removeInfo?.isWindowClosing) return
+async function cleanupTabMetadata(tabId: number): Promise<void> {
   await Promise.all([
     updateTreeMeta(meta =>
       meta[tabId] || Object.values(meta).some(e => e.parentId === tabId)
@@ -589,6 +582,12 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
     }),
   ])
   schedulePersistSession()
+}
+
+chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
+  // Never tear down treeMeta or overwrite lastSession while a window/browser is closing
+  if (removeInfo?.isWindowClosing) return
+  await cleanupTabMetadata(tabId)
 })
 
 chrome.tabs.onMoved.addListener(() => {
@@ -611,19 +610,7 @@ chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
 // Apply URL moveRules from SavedPanels & clean tree/virtual-group links when a tab is pinned
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.pinned === true) {
-    await Promise.all([
-      updateTreeMeta(meta =>
-        meta[tabId] || Object.values(meta).some(e => e.parentId === tabId)
-          ? reparentOnRemove(tabId, meta)
-          : null
-      ),
-      updateVirtualGroupMap(vmap => {
-        if (!vmap[tabId]) return null
-        delete vmap[tabId]
-        return vmap
-      }),
-    ])
-    schedulePersistSession()
+    await cleanupTabMetadata(tabId)
   }
 
   if (!sessionRestoreSettled && (changeInfo.url || changeInfo.status === 'complete')) {
@@ -660,10 +647,7 @@ chrome.commands.onCommand.addListener((command, tab) => {
       // Any `await` before `sidePanel.open()` expires Chromium's user gesture.
       // Open synchronously via `tabId` or `WINDOW_ID_CURRENT` (-2), then resolve `winId`
       // asynchronously only for the post-open close check when the panel was already open.
-      const openOp =
-        tab?.id !== undefined
-          ? chrome.sidePanel?.open?.({ tabId: tab.id })
-          : chrome.sidePanel?.open?.({ windowId: chrome.windows?.WINDOW_ID_CURRENT ?? -2 })
+      const openOp = openSidePanelSync(tab)
       void Promise.resolve(openOp)
         .catch(() => {})
         .then(async () => {

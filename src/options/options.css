@@ -10,12 +10,15 @@
 }
 
 .content {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 38px;
 }
 
 .section-block {
+  min-width: 0;
   scroll-margin-top: 28px;
   display: flex;
   flex-direction: column;
@@ -32,7 +35,7 @@
 
 .section-head > div {
   flex: 1;
-  min-width: 240px;
+  min-width: min(240px, 100%);
 }
 
 .section-head h2 {
@@ -206,7 +209,34 @@
 
 .text-input {
   flex: 1;
-  min-width: 200px;
+  min-width: min(200px, 100%);
+}
+
+/* Unified tactile range slider + machined readout well (Layout & Appearance) */
+.range-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+.range-wrap input[type='range'] {
+  width: 144px;
+}
+
+.range-val {
+  min-width: 44px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .row-actions {
@@ -291,15 +321,24 @@
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
+.seg-btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-danger-ghost:focus-visible,
+.file-btn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 860px) {
   .studio {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
     padding: 0 16px 64px;
   }
 
   .section-block {
-    scroll-margin-top: 112px;
+    scroll-margin-top: 118px;
   }
 }
 
@@ -313,6 +352,15 @@
   .setting-row.check-row {
     flex-direction: row;
     align-items: center;
+  }
+
+  .range-wrap {
+    width: 100%;
+  }
+
+  .range-wrap input[type='range'] {
+    flex: 1;
+    width: auto;
   }
 
   .surface-panel {

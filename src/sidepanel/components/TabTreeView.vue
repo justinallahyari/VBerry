@@ -9,6 +9,7 @@ import {
   readTabDragData,
   startTabDrag,
 } from '../composables/tabDrag'
+import SiteFavicon from './SiteFavicon.vue'
 
 const props = defineProps<{
   nodes: TreeTabNode[]
@@ -220,6 +221,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   <div
     ref="containerRef"
     class="tab-tree"
+    role="tree"
+    :aria-label="`${groupTitle} tabs`"
     @contextmenu.self.prevent="emit('panelContextMenu', $event)"
     @dragover.self="onContainerDragOver"
     @dragleave.self="onEndDragLeave"
@@ -299,6 +302,11 @@ function onAuxClick(e: MouseEvent, tabId: number) {
         v-for="node in visibleNodes"
         :key="node.id"
         :data-tab-id="node.id"
+        role="treeitem"
+        :aria-level="node.level + 1"
+        :aria-expanded="node.hasChildren ? !node.folded : undefined"
+        :aria-selected="selectedIds.has(node.id) || node.isActive"
+        :aria-current="node.isActive ? 'page' : undefined"
         class="tab-row"
         :class="{
           active: node.isActive,
@@ -355,26 +363,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           class="tab-icon-slot"
           :class="{ 'has-children': node.hasChildren, folded: node.folded }"
         >
-          <img
-            v-if="getTabFaviconUrl(node.tab)"
-            class="favicon"
-            :src="getTabFaviconUrl(node.tab)"
-            alt=""
-            loading="lazy"
-          />
-          <svg v-else class="favicon-fallback" viewBox="0 0 16 16" aria-hidden="true">
-            <rect
-              x="2.5"
-              y="2.5"
-              width="11"
-              height="11"
-              rx="2.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-            />
-            <path d="M2.5 6h11" fill="none" stroke="currentColor" stroke-width="1.3" />
-          </svg>
+          <SiteFavicon class="favicon" :src="getTabFaviconUrl(node.tab)" lazy />
 
           <button
             v-if="node.hasChildren"
@@ -382,6 +371,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
             tabindex="-1"
             class="fold-btn"
             :title="node.folded ? 'Expand branch' : 'Fold branch'"
+            :aria-label="node.folded ? 'Expand branch' : 'Fold branch'"
+            :aria-expanded="!node.folded"
             @mousedown.stop
             @click.stop="emit('toggleFold', node.id)"
           >
@@ -409,16 +400,18 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           {{ shortHost(node.tab.url || node.tab.pendingUrl) }}
         </span>
 
-        <span
+        <button
           v-if="node.folded && node.childCount > 0"
+          type="button"
           class="branch-badge"
           :class="{ 'has-active': node.hasActiveDescendant }"
           :title="`${node.childCount} nested tab${node.childCount === 1 ? '' : 's'} hidden — click to expand`"
+          :aria-label="`Expand ${node.childCount} nested ${node.childCount === 1 ? 'tab' : 'tabs'}`"
           @mousedown.stop
           @click.stop="emit('toggleFold', node.id)"
         >
           +{{ node.childCount }}
-        </span>
+        </button>
 
         <kbd v-if="highlightedId === node.id" class="focus-kbd" aria-hidden="true">↵</kbd>
 
@@ -429,6 +422,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           class="icon-action"
           :class="{ muted: node.tab.mutedInfo?.muted }"
           :title="node.tab.mutedInfo?.muted ? 'Unmute tab' : 'Mute tab'"
+          :aria-label="node.tab.mutedInfo?.muted ? 'Unmute tab' : 'Mute tab'"
           @mousedown.stop
           @click.stop="emit('toggleMute', node.tab)"
         >
@@ -471,6 +465,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           tabindex="-1"
           class="close-btn"
           title="Close tab"
+          :aria-label="`Close ${node.tab.title || 'tab'}`"
           @mousedown.stop
           @click.stop="emit('close', node.id)"
         >
@@ -562,8 +557,9 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .tab-row.selected {
-  background: var(--bg-selected);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  border-style: dashed;
 }
 
 .tab-row.active-ancestor {
@@ -571,21 +567,23 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 }
 
-/* Raised tactile active tab plate */
+/* Raised tactile active tab plate — unmistakably distinct from flat multi-select */
 .tab-row.active {
-  background: color-mix(in srgb, var(--bg-active) 55%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong));
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border-strong));
+  border-style: solid;
   box-shadow: var(--raise-shadow);
 }
 
 .tab-row.search-focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent), var(--raise-shadow);
-  background: var(--bg-selected);
+  border-style: solid;
+  box-shadow: var(--raise-shadow);
+  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
 }
 
 .tab-row.active.search-focus {
-  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
+  background: color-mix(in srgb, var(--bg-active) 82%, var(--surface));
 }
 
 .tab-row.dragging {
@@ -1075,6 +1073,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
+.branch-badge:focus-visible,
 .new-tab-row:focus-visible,
 .primary-btn:focus-visible,
 .secondary-btn:focus-visible {

@@ -104,6 +104,35 @@ export function serializeWindowsState(
   return result
 }
 
+function findNextUrlMatch(
+  pTabs: PersistedTabRecord[],
+  cursor: number,
+  url: string,
+  skipPinned: boolean
+): { index: number; exact: boolean } | null {
+  for (let k = cursor; k < pTabs.length; k++) {
+    if (skipPinned && pTabs[k].pinned) continue
+    if (pTabs[k].url === url) return { index: k, exact: true }
+  }
+  const cu = canonicalUrl(url)
+  if (cu) {
+    for (let k = cursor; k < pTabs.length; k++) {
+      if (skipPinned && pTabs[k].pinned) continue
+      if (canonicalUrl(pTabs[k].url) === cu) return { index: k, exact: false }
+    }
+  }
+  return null
+}
+
+function pickLiveEntries<T>(record: Record<number, T>, liveTabIds: Set<number>): Record<number, T> {
+  const out: Record<number, T> = {}
+  for (const [idStr, val] of Object.entries(record)) {
+    const id = Number(idStr)
+    if (liveTabIds.has(id)) out[id] = val
+  }
+  return out
+}
+
 /**
  * Pure matcher: maps newly-assigned tab IDs on browser restart back to their persisted
  * tree hierarchy (`parentIdx` or `level` -> `parentId`, `folded`) and `virtualGroupId`
@@ -133,26 +162,10 @@ export function matchAndRebuildSession(
       for (const t of winTabs) {
         const u = getTabUrl(t)
         if (!u) continue
-        let found = false
-        for (let k = cursor; k < pTabs.length; k++) {
-          if (pTabs[k].url === u) {
-            score += 2
-            cursor = k + 1
-            found = true
-            break
-          }
-        }
-        if (!found) {
-          const cu = canonicalUrl(u)
-          if (cu) {
-            for (let k = cursor; k < pTabs.length; k++) {
-              if (canonicalUrl(pTabs[k].url) === cu) {
-                score += 1
-                cursor = k + 1
-                break
-              }
-            }
-          }
+        const hit = findNextUrlMatch(pTabs, cursor, u, false)
+        if (hit) {
+          score += hit.exact ? 2 : 1
+          cursor = hit.index + 1
         }
       }
       if (score > bestScore) {
@@ -181,33 +194,12 @@ export function matchAndRebuildSession(
         continue
       }
       const u = getTabUrl(tab)
+      const hit = u ? findNextUrlMatch(pTabs, cursor, u, true) : null
       let matched: PersistedTabRecord | undefined
-      let matchedIdx = -1
-      if (u) {
-        for (let k = cursor; k < pTabs.length; k++) {
-          if (!pTabs[k].pinned && pTabs[k].url === u) {
-            matched = pTabs[k]
-            matchedIdx = k
-            cursor = k + 1
-            break
-          }
-        }
-        if (!matched) {
-          const cu = canonicalUrl(u)
-          if (cu) {
-            for (let k = cursor; k < pTabs.length; k++) {
-              if (!pTabs[k].pinned && canonicalUrl(pTabs[k].url) === cu) {
-                matched = pTabs[k]
-                matchedIdx = k
-                cursor = k + 1
-                break
-              }
-            }
-          }
-        }
-      }
-      if (matched && matchedIdx >= 0) {
-        recIdxToTabId.set(matchedIdx, tab.id)
+      if (hit) {
+        matched = pTabs[hit.index]
+        cursor = hit.index + 1
+        recIdxToTabId.set(hit.index, tab.id)
       }
       matchedRows.push({ tabId: tab.id, pinned: false, rec: matched })
     }
@@ -320,22 +312,14 @@ export async function restorePersistedSessionIfNeeded(opts?: {
         (Object.keys(treeMeta).length > 0 || Object.keys(virtualGroups).length > 0)
 
       if (improved) {
-        const liveExistingTree: TabTreeMap = {}
-        for (const [idStr, entry] of Object.entries(existingTree)) {
-          const id = Number(idStr)
-          if (liveTabIds.has(id)) liveExistingTree[id] = entry
-        }
-        const liveExistingVGroups: Record<number, string> = {}
-        for (const [idStr, vid] of Object.entries(existingVGroups)) {
-          const id = Number(idStr)
-          if (liveTabIds.has(id)) liveExistingVGroups[id] = vid
-        }
-
         if (Object.keys(treeMeta).length > 0) {
-          await saveTreeMeta({ ...liveExistingTree, ...treeMeta })
+          await saveTreeMeta({ ...pickLiveEntries(existingTree, liveTabIds), ...treeMeta })
         }
         if (Object.keys(virtualGroups).length > 0) {
-          await saveVirtualGroupMap({ ...liveExistingVGroups, ...virtualGroups })
+          await saveVirtualGroupMap({
+            ...pickLiveEntries(existingVGroups, liveTabIds),
+            ...virtualGroups,
+          })
         }
       }
 

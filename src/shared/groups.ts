@@ -17,11 +17,12 @@ import {
   remapReplacedTabIds,
   saveSavedPanels,
   saveSnapshots,
+  toPlain,
   uid,
   updateTreeMeta,
   updateVirtualGroupMap,
 } from './storage'
-import { createNewTab, getTargetWindowId, isVivaldi } from './env'
+import { createNewTab, getTargetWindowId, isVivaldi, VIVALDI_STARTPAGE_URL } from './env'
 import { buildTabTree } from './tree'
 
 export const UNGROUPED_ID = -1
@@ -306,7 +307,7 @@ export async function bookmarkGroupTabs(
     if (
       !url ||
       url.startsWith('chrome://newtab') ||
-      url.startsWith('chrome://vivaldi-webui/startpage')
+      url.startsWith(VIVALDI_STARTPAGE_URL)
     ) {
       continue
     }
@@ -417,6 +418,10 @@ export async function captureSnapshot(): Promise<VBerrySnapshot> {
   return snapshot
 }
 
+function isRestorableUrl(url?: string): url is string {
+  return Boolean(url && !url.startsWith('about:') && !url.startsWith('moz-extension://'))
+}
+
 /**
  * Restore a SnapshotGroup into a target window (native Chrome Tab Group on Chrome,
  * virtual SavedPanel on Vivaldi), rebuilding the tab tree hierarchy.
@@ -434,9 +439,7 @@ export async function restoreSnapshotGroup(
   const metaPatch: TabTreeMap = {}
 
   for (const item of group.tabs) {
-    if (!item.url || item.url.startsWith('about:') || item.url.startsWith('moz-extension://')) {
-      continue
-    }
+    if (!isRestorableUrl(item.url)) continue
     try {
       // Pass explicit ascending `index` so browsers with "Open After Active Tab"
       // (like Vivaldi) never insert children above their parent in reverse order.
@@ -509,9 +512,7 @@ export async function restoreSnapshot(
     }
 
     for (const pinned of win.pinned) {
-      if (!pinned.url || pinned.url.startsWith('about:') || pinned.url.startsWith('moz-extension://')) {
-        continue
-      }
+      if (!isRestorableUrl(pinned.url)) continue
       await chrome.tabs
         .create({ windowId: targetWindowId, url: pinned.url, pinned: true, active: false })
         .catch(() => {})
@@ -542,7 +543,7 @@ export async function requestRestoreSnapshot(
     const res = await chrome.runtime
       ?.sendMessage<{ ok?: boolean }>({
         type: 'vberry:restore-snapshot',
-        snapshot: JSON.parse(JSON.stringify(snapshot)),
+        snapshot: toPlain(snapshot),
         inNewWindow: true,
       })
       .catch(() => null)

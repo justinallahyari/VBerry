@@ -1,4 +1,4 @@
-export interface ActiveTabDrag {
+interface ActiveTabDrag {
   tabId: number
   tabIds: number[]
   windowId: number
@@ -55,10 +55,6 @@ export function endTabDrag(): void {
   if (activeDrag === null) return
   activeDrag = null
   getChannel()?.postMessage({ type: 'end' })
-}
-
-export function getActiveTabDrag(): ActiveTabDrag | null {
-  return activeDrag
 }
 
 export function isVBerryTabDrag(e: DragEvent, localDraggingId: number | null): boolean {
