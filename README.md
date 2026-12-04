@@ -29,7 +29,7 @@
 
 ### Configurable Side Panel Layout
 - **Dock Every Bar Where You Work Best**: Independently place **Panel Buttons** (`Top`, `Bottom`, `Left`, `Right`), **Tab Groups** (`Top`, `Bottom`, `Left`, `Right`), and the **Search bar** (`Top`, `Bottom`) — or combine Panel Buttons and Tab Groups into a single bar.
-- **Fine-Tuned Sizing & Density**: Independently adjust bar heights/widths, **Row density** (`Comfortable` or `Compact`), font size, favicon size, and control proportions, or hide the Unified Search button from the side panel while keeping Quick Search available.
+- **Fine-Tuned Sizing & Spacing**: Independently adjust bar heights/widths, **Tab height** (`20px–48px`), **Tab spacing** (`0px–12px`) with an optional **No extra spacing between nested tabs** toggle, text size (shared between tabs and the search bar), site icon size, and panel button size — or hide the Unified Search button from the side panel while keeping Quick Search available.
 
 ### Instant Quick Search
 - **One Search for Everything**: Press `Ctrl+Space` (`Control+Space` on macOS) or click the toolbar icon to search **Open Tabs**, **Bookmarks**, and **History** in a single ranked list with a live match count pill and color-coded group chips.
@@ -42,8 +42,8 @@
 - **Tree-Preserving Snapshots**: Capture manual or scheduled snapshots of your open windows, pinned tabs, groups, and nested tab trees. Restore a full window or single group, export any snapshot to Markdown, and delete safely with inline two-click confirmation.
 
 ### Themes, Guided Setup, Native Sync & Import
-- **12 Built-in Themes & Live 7-Token Theme Studio**: Choose **System** (auto *Ceramic Lab* / *Anodized Slate*), **Vivaldi Default** (light/dark), **Chrome Default** (light/dark), or any of 8 curated studio palettes (*Ceramic Lab*, *Warm Paper*, *Coastal Mist*, *Anodized Slate*, *Nordic Frost*, *Evergreen Studio*, *Midnight Indigo*, *Espresso & Brass*) — or customize all 7 colors live with automatic WCAG AA contrast and save unlimited synced custom themes. Matching Vivaldi browser themes are included in [`vivaldi themes/`](./vivaldi%20themes).
-- **Streamlined Setup Guide & Quick Start**: First-run Setup Guide lets you verify shortcuts (auto-refreshing when you return), pick your theme and row density live, and import from Sidebery, paired with a dismissible in-sidebar Quick Start checklist.
+- **12 Built-in Themes & Live 7-Token Theme Studio**: Ships with a flat, Vivaldi-native look using **Vivaldi Default** (auto light/dark) out of the box, alongside **System** (auto *Ceramic Lab* / *Anodized Slate*), **Chrome Default** (light/dark), and 8 curated studio palettes (*Ceramic Lab*, *Warm Paper*, *Coastal Mist*, *Anodized Slate*, *Nordic Frost*, *Evergreen Studio*, *Midnight Indigo*, *Espresso & Brass*) — or customize all 7 colors live with automatic WCAG AA contrast and save unlimited synced custom themes. Matching Vivaldi browser themes are included in [`vivaldi themes/`](./vivaldi%20themes).
+- **Streamlined Setup Guide & Quick Start**: First-run Setup Guide lets you verify shortcuts (auto-refreshing when you return), pick your theme and tab height live, and import from Sidebery, paired with a compact, dismissible in-sidebar Quick Start bar.
 - **Native Account Sync (Chrome & Vivaldi)**: Sync preferences, custom themes, saved groups & URL rules, and compressed non-destructive tab snapshots across devices using your **Google Account** (`Chrome Settings → Sync`) or **Vivaldi Account** (`Vivaldi Settings → Sync` with **Extensions** checked), with a live sync quota meter.
 - **Backup, Sidebery Import & Custom CSS**: Export and restore VBerry JSON backups anytime — or migrate existing groups, colors, auto-sorting rules, snapshots, settings, and custom CSS directly from [Sidebery](https://github.com/mbnuqw/sidebery).
 
@@ -62,7 +62,7 @@
 1. Download the latest `vberry-*.crx` file from the [Releases](https://github.com/justinallahyari/VBerry/releases) page.
 2. Open `vivaldi://extensions` and turn on **Developer mode** (top-right corner).
 3. Drag and drop the `.crx` file onto `vivaldi://extensions` and click **Add extension**.
-4. The **Setup Guide** opens automatically — use it to check shortcuts, pick a theme and density, add the Vivaldi Web Panel, and enable Vivaldi Account Sync.
+4. The **Setup Guide** opens automatically — use it to check shortcuts, pick a theme and tab height, add the Vivaldi Web Panel, and enable Vivaldi Account Sync.
 
 ### Google Chrome (Unpacked)
 Chrome disables off-store `.crx` packages on macOS/Windows, so build from source below and load the `addon/` folder via `chrome://extensions` → **Developer mode** → **Load unpacked**.
