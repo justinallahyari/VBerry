@@ -316,14 +316,13 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 7px 11px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease,
-    transform 0.08s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .primary-btn {
@@ -331,7 +330,6 @@ onUnmounted(() => {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
-  box-shadow: var(--accent-key-shadow);
 }
 
 .primary-btn svg {
@@ -343,11 +341,6 @@ onUnmounted(() => {
   background: var(--accent-hover);
 }
 
-.primary-btn:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
-}
-
 .primary-btn:disabled {
   opacity: 0.6;
   cursor: default;
@@ -357,24 +350,16 @@ onUnmounted(() => {
   flex: 1;
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .secondary-btn:hover {
   background: var(--bg-hover);
-  box-shadow: var(--raise-shadow-hover);
-}
-
-.secondary-btn:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
 }
 
 .snap-card {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: var(--raise-shadow);
   overflow: hidden;
   transition: border-color 0.12s ease;
 }
@@ -432,12 +417,9 @@ onUnmounted(() => {
 }
 
 .chev-well {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  box-shadow: var(--raise-shadow);
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;

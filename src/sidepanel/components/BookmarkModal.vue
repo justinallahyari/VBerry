@@ -189,7 +189,7 @@ function folderLabel(f: BookmarkFolderOption): string {
   width: min(320px, calc(100vw - 24px));
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   padding: 16px;
   box-shadow: var(--shadow);
   display: flex;
@@ -247,11 +247,10 @@ function folderLabel(f: BookmarkFolderOption): string {
 
 .modal-input {
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background-color: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
   outline: none;
   font-size: 12.5px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
@@ -259,9 +258,9 @@ function folderLabel(f: BookmarkFolderOption): string {
 
 .modal-select {
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   outline: none;
   font-size: 12.5px;
 }

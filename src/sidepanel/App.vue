@@ -36,7 +36,7 @@ const isPopup = props.mode === 'popup'
 
 const searchQuery = ref('')
 const searchInputRef = ref<HTMLInputElement | null>(null)
-const searchCursor = ref<number>(-1)
+const searchCursor = ref<number>(isPopup ? 0 : -1)
 const viewSearchCount = ref<number>(0)
 const selectedIds = ref<Set<number>>(new Set())
 const lastClickedId = ref<number | null>(null)
@@ -67,7 +67,7 @@ interface OnboardingProgress {
 function loadOnboardingProgress(): OnboardingProgress {
   const fallback: OnboardingProgress = {
     dismissed: false,
-    expanded: true,
+    expanded: false,
     steps: { group: false, search: false, snapshot: false, welcome: false },
   }
   try {
@@ -76,7 +76,7 @@ function loadOnboardingProgress(): OnboardingProgress {
     const parsed = JSON.parse(raw) as Partial<OnboardingProgress>
     return {
       dismissed: Boolean(parsed.dismissed),
-      expanded: parsed.expanded !== false,
+      expanded: parsed.expanded === true,
       steps: {
         group: Boolean(parsed.steps?.group),
         search: Boolean(parsed.steps?.search),
@@ -132,7 +132,7 @@ async function focusSearchBox() {
 
 function clearSearchBox() {
   searchQuery.value = ''
-  searchCursor.value = -1
+  searchCursor.value = isPopup && settings.value.autoHighlightSearchMatch ? 0 : -1
   void focusSearchBox()
 }
 
@@ -173,7 +173,7 @@ const win = useChromeWindow({
       searchQuery.value = ''
     }
     searchCursor.value =
-      win.settings.value.autoHighlightSearchMatch && searchQuery.value.trim() ? 0 : -1
+      win.settings.value.autoHighlightSearchMatch && (searchQuery.value.trim() || isPopup) ? 0 : -1
     if (isPopup && win.settings.value.focusSearchOnPanelSwitch) {
       void focusSearchBox()
     }
@@ -657,7 +657,7 @@ onUnmounted(() => {
       :data-groups-pos="isPopup ? 'popup' : effectiveGroupsPos"
       :data-dock-combined="!isPopup && settings.combinePanelsAndGroups ? 'true' : 'false'"
       :data-search-pos="isPopup ? 'top' : settings.searchBarPosition"
-      :data-dock-compact="!isPopup && settings.panelBarSize < 42 ? 'true' : 'false'"
+      :data-dock-compact="!isPopup && settings.panelBarSize < 36 ? 'true' : 'false'"
     >
       <!-- Workspace Group Shelf (Affordance folder-tab keys) -->
       <header class="panel-bar" aria-label="Tab workspaces">
@@ -816,7 +816,6 @@ onUnmounted(() => {
               />
             </svg>
           </button>
-          <kbd v-else-if="isPopup" class="search-esc-hint" aria-hidden="true">Esc</kbd>
         </div>
       </form>
 
@@ -880,7 +879,7 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="ob-progress" aria-hidden="true">
+        <div v-if="onboarding.expanded" class="ob-progress" aria-hidden="true">
           <span
             class="ob-progress-fill"
             :class="{ done: onboardingCompletedCount === 4 }"
@@ -1025,6 +1024,7 @@ onUnmounted(() => {
           :group-title="activeGroupTitle"
           :is-saved-empty="activeView.kind === 'saved' && activeTabList.length === 0"
           :is-filtering="Boolean(searchQuery.trim())"
+          :no-nested-tab-gap="settings.noNestedTabGap"
           @activate="activateTab"
           @tab-click="handleTabClick"
           @close="closeTab"
@@ -1232,23 +1232,22 @@ onUnmounted(() => {
   grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto auto auto;
 }
 
-/* Workspace Group Shelf */
+/* Workspace Group Shelf — flat Vivaldi workspace strip */
 .panel-bar {
   grid-area: groups;
   display: flex;
   align-items: center;
   min-width: 0;
   min-height: 0;
-  padding: 5px 8px;
+  padding: 3px 5px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-subtle);
-  box-shadow: inset 0 -1px 0 var(--bevel-bottom);
 }
 
 .panel-strip {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   overflow-x: auto;
   flex: 1;
   min-width: 0;
@@ -1261,89 +1260,73 @@ onUnmounted(() => {
   display: none;
 }
 
-/* Physical folder-tab switch with kinetic snap transitions */
+/* Flat Vivaldi workspace tab button */
 .panel-pill {
   --pill-color: var(--accent);
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: clamp(22px, calc(100% - 2px), 44px);
-  padding: 0 9px 0 7px;
-  border: 1px solid var(--border);
+  gap: 5px;
+  height: clamp(24px, calc(100% - 2px), 40px);
+  padding: 0 8px 0 6px;
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--surface) 58%, var(--bg));
+  background: transparent;
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 500;
-  box-shadow: inset 0 1px 0 var(--bevel-top);
   transition:
     background-color var(--dur-instant) var(--ease-snap),
     border-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .pill-swatch {
-  width: 3.5px;
-  height: 13px;
-  border-radius: var(--r-pill);
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
   background: var(--pill-color);
   flex-shrink: 0;
-  opacity: 0.72;
+  opacity: 0.8;
   transition:
     opacity var(--dur-fast) var(--ease-snap),
     height var(--dur-fast) var(--ease-snap);
 }
 
 .panel-pill:hover {
-  border-color: color-mix(in srgb, var(--pill-color) 65%, var(--border-strong));
-  background: var(--surface);
+  background: var(--bg-hover);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .panel-pill:hover .pill-swatch {
   opacity: 1;
 }
 
-.panel-pill:active {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: var(--press-shadow);
-}
-
 .panel-pill.active {
-  border-color: color-mix(in srgb, var(--pill-color) 70%, var(--border-strong));
-  background: color-mix(in srgb, var(--pill-color) 11%, var(--surface));
+  border-color: var(--border);
+  background: var(--surface);
   color: var(--text);
   font-weight: 600;
-  box-shadow: var(--raise-shadow);
 }
 
 .panel-pill.active .pill-swatch {
   opacity: 1;
-  height: 15px;
+  height: 13px;
 }
 
 .panel-pill.saved-empty:not(.active) {
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-  opacity: 0.78;
+  opacity: 0.7;
 }
 
 .panel-pill.drag-over {
   border-color: var(--pill-color);
-  border-style: solid;
-  outline: 2px solid var(--pill-color);
-  outline-offset: 1px;
-  background: color-mix(in srgb, var(--pill-color) 18%, var(--surface));
+  outline: 1.5px solid var(--pill-color);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--pill-color) 16%, var(--surface));
   color: var(--text);
-  transform: scale(1.03);
 }
 
 .pill-label {
@@ -1354,28 +1337,24 @@ onUnmounted(() => {
 }
 
 .pill-count {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 0 5px;
-  height: 16px;
-  line-height: 16px;
-  border-radius: var(--r-pill);
-  background: var(--bg-subtle);
   color: var(--text-muted);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
+  opacity: 0.85;
 }
 
 .panel-pill.active .pill-count {
-  background: color-mix(in srgb, var(--pill-color) 16%, var(--bg-subtle));
-  color: var(--text);
+  color: var(--text-muted);
+  font-weight: 600;
+  opacity: 1;
 }
 
 .add-group-slot {
-  width: clamp(22px, calc(100% - 2px), 38px);
-  height: clamp(22px, calc(100% - 2px), 38px);
+  width: clamp(24px, calc(100% - 2px), 34px);
+  height: clamp(24px, calc(100% - 2px), 34px);
   padding: 0;
-  border: 1px dashed var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--text-muted);
@@ -1386,10 +1365,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .add-group-slot svg {
@@ -1398,24 +1374,16 @@ onUnmounted(() => {
 }
 
 .add-group-slot:hover {
-  border-style: solid;
-  border-color: var(--accent);
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--raise-shadow);
+  background: var(--bg-hover);
+  color: var(--text);
 }
 
-.add-group-slot:active {
-  transform: translateY(1px) scale(0.95);
-  box-shadow: var(--press-shadow);
-}
-
-/* Recessed Search Well */
+/* Flat Vivaldi Search Input Bar */
 .search-bar {
   grid-area: search;
   display: flex;
   align-items: center;
-  padding: 5px 8px;
+  padding: 4px 5px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
@@ -1430,37 +1398,28 @@ onUnmounted(() => {
 
 .search-glyph {
   position: absolute;
-  left: 10px;
-  width: 14px;
-  height: 14px;
+  left: 9px;
+  width: 13.5px;
+  height: 13.5px;
   color: var(--text-muted);
   pointer-events: none;
-  transition: color var(--dur-instant) var(--ease-snap);
-}
-
-.search-field:focus-within .search-glyph {
-  color: var(--accent);
 }
 
 .search-input {
   width: 100%;
   height: 100%;
-  min-height: 24px;
-  padding: 0 32px 0 31px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  min-height: 26px;
+  padding: 0 30px 0 29px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
   background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
   outline: none;
-  font-size: 12.5px;
-  transition:
-    border-color var(--dur-fast) var(--ease-snap),
-    background-color var(--dur-fast) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap);
+  font-size: var(--font-size);
+  transition: border-color var(--dur-fast) var(--ease-snap);
 }
 
 .search-input.has-count {
-  padding-right: 60px;
+  padding-right: 58px;
 }
 
 .search-input::placeholder {
@@ -1469,43 +1428,38 @@ onUnmounted(() => {
 
 .search-input:focus {
   border-color: var(--accent);
-  box-shadow: var(--well-focus);
-  background: var(--surface);
 }
 
 .match-pill {
   position: absolute;
-  right: 31px;
-  padding: 1px 6px;
-  border-radius: var(--r-pill);
+  right: 29px;
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
-  animation: vb-pop-in var(--dur-instant) var(--ease-snap);
 }
 
 .search-clear {
   position: absolute;
-  right: 5px;
+  right: 4px;
   width: 22px;
   height: 22px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--surface);
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
   color: var(--text-muted);
-  box-shadow: var(--raise-shadow);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition:
-    border-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    background-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .search-clear svg {
@@ -1514,23 +1468,17 @@ onUnmounted(() => {
 }
 
 .search-clear:hover {
-  border-color: var(--border-strong);
+  background: var(--bg-hover);
   color: var(--text);
-}
-
-.search-clear:active {
-  transform: translateY(1px) scale(0.94);
-  box-shadow: var(--press-shadow);
 }
 
 .search-esc-hint {
   position: absolute;
-  right: 8px;
-  padding: 1.5px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--bg-subtle);
-  box-shadow: var(--kbd-shadow);
+  right: 7px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--bg);
   font-size: 10px;
   font-weight: 600;
   color: var(--text-muted);
@@ -1538,15 +1486,14 @@ onUnmounted(() => {
   user-select: none;
 }
 
-/* Tactile Quick-Start Onboarding Checklist */
+/* Flat Vivaldi Quick-Start Onboarding Checklist */
 .onboarding-card {
   grid-area: onboarding;
-  margin: 6px 8px 2px;
-  padding: 7px 9px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-strong);
+  margin: 4px 5px 2px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--raise-shadow);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1606,13 +1553,12 @@ onUnmounted(() => {
 
 .ob-count {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border-radius: var(--r-pill);
+  padding: 0 5px;
+  border-radius: var(--r-xs);
   background: var(--bg-subtle);
   color: var(--text-muted);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
 .ob-chevron {
@@ -1722,10 +1668,9 @@ onUnmounted(() => {
 .ob-check {
   width: 15px;
   height: 15px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   border: 1.5px solid var(--border-strong);
   background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1813,25 +1758,24 @@ onUnmounted(() => {
   box-shadow: var(--press-shadow);
 }
 
-/* Pinned Tabs Tray */
+/* Pinned Tabs Tray — flat compact icon tiles */
 .pinned-strip {
   grid-area: pinned;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  padding: 6px 8px;
+  gap: 2px;
+  padding: 4px 5px;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-subtle) 55%, var(--bg));
+  background: var(--bg);
 }
 
 .pinned-tile {
   position: relative;
-  width: calc(var(--icon-size) + 16px);
-  height: calc(var(--icon-size) + 14px);
-  border: 1px solid var(--border);
+  width: calc(var(--icon-size) + 10px);
+  height: calc(var(--icon-size) + 8px);
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
-  background: var(--surface);
-  box-shadow: var(--raise-shadow);
+  background: transparent;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1839,40 +1783,27 @@ onUnmounted(() => {
   padding: 0;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    border-color var(--dur-instant) var(--ease-snap);
 }
 
 .pinned-tile:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--raise-shadow-hover);
-  transform: translateY(-1px);
-}
-
-.pinned-tile:active {
-  transform: translateY(1px) scale(0.94);
-  box-shadow: var(--press-shadow);
+  background: var(--bg-hover);
 }
 
 .pinned-tile.active {
   background: var(--bg-active);
-  border-color: var(--accent);
-  box-shadow: var(--raise-shadow);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 .pinned-tile.discarded {
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-  opacity: 0.62;
+  opacity: 0.48;
 }
 
 .pinned-tile img,
 .pinned-fallback {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   color: var(--text-muted);
 }
 
@@ -1884,7 +1815,7 @@ onUnmounted(() => {
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--surface);
+  box-shadow: 0 0 0 1.5px var(--bg);
 }
 
 /* Main Body */
@@ -1895,24 +1826,23 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-/* Tactile Adaptive Instrument Dock */
+/* Flat Vivaldi Panel Switch Dock */
 .tool-dock {
   grid-area: dock;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  gap: 4px;
-  padding: 3px 6px;
+  gap: 2px;
+  padding: 2px 4px;
   border-top: 1px solid var(--border);
   background: var(--bg-subtle);
-  box-shadow: inset 0 1px 0 var(--bevel-top);
 }
 
 .dock-lenses,
 .dock-utilities {
   display: flex;
   align-items: stretch;
-  gap: 3px;
+  gap: 2px;
 }
 
 .dock-lenses {
@@ -1944,10 +1874,7 @@ onUnmounted(() => {
   gap: 2px;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .dock-btn svg {
@@ -1959,30 +1886,22 @@ onUnmounted(() => {
 .dock-label {
   display: none;
   font-size: 10px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .dock-btn:hover {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  border-color: var(--border);
+  background: var(--bg-hover);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
-}
-
-.dock-btn:active {
-  transform: translateY(1px) scale(0.95);
-  box-shadow: var(--press-shadow);
 }
 
 .dock-btn.active {
-  background: color-mix(in srgb, var(--bg-active) 55%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong));
+  background: var(--surface);
+  border-color: var(--border);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: var(--raise-shadow);
 }
 
 .dock-util {
@@ -2310,7 +2229,7 @@ onUnmounted(() => {
   }
 
   .search-input {
-    font-size: 12px;
+    font-size: var(--font-size);
   }
 
   .pinned-strip {
@@ -2361,43 +2280,42 @@ onUnmounted(() => {
 }
 
 .shell.is-popup .search-bar {
-  padding: 10px 12px;
+  padding: 8px 10px;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
 }
 
 .shell.is-popup .search-glyph {
-  left: 12px;
-  width: 15px;
-  height: 15px;
+  left: 11px;
+  width: 14.5px;
+  height: 14.5px;
 }
 
 .shell.is-popup .search-input {
-  height: 38px;
-  padding: 0 46px 0 36px;
-  font-size: 13.5px;
-  border-radius: 9px;
+  height: 36px;
+  padding: 0 44px 0 34px;
+  font-size: var(--font-size);
+  border-radius: var(--r-sm);
   background: var(--surface);
 }
 
 .shell.is-popup .search-input.has-count {
-  padding-right: 72px;
+  padding-right: 68px;
 }
 
 .shell.is-popup .search-clear {
-  right: 7px;
+  right: 6px;
   width: 24px;
   height: 24px;
 }
 
 .shell.is-popup .match-pill {
-  right: 36px;
+  right: 34px;
 }
 
 .shell.is-popup .panel-bar {
-  padding: 6px 8px 6px 12px;
+  padding: 5px 8px 5px 10px;
   background: var(--bg);
-  box-shadow: none;
 }
 
 .shell.is-popup .tool-dock {
@@ -2405,8 +2323,7 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
   border-left: 1px solid var(--border);
   background: var(--bg);
-  box-shadow: none;
-  padding: 6px 10px 6px 8px;
+  padding: 5px 8px;
   align-items: center;
 }
 
@@ -2418,10 +2335,10 @@ onUnmounted(() => {
 }
 
 .shell.is-popup .pinned-strip {
-  padding: 7px 12px;
+  padding: 5px 10px;
 }
 
-/* Sculpted Mechanical Keycap Legend (Popup Footer) */
+/* Flat Vivaldi Quick Commands Keycap Legend */
 .popup-tip {
   grid-area: footer;
   display: flex;
@@ -2429,7 +2346,7 @@ onUnmounted(() => {
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 7px 10px 8px;
+  padding: 6px 10px;
   border-top: 1px solid var(--border);
   background: var(--bg-subtle);
   color: var(--text-muted);

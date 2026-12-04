@@ -93,6 +93,9 @@ export interface Settings {
   panelBarSize: number
   groupsBarSize: number
   searchBarSize: number
+  tabHeight: number
+  tabGap: number
+  noNestedTabGap: boolean
   browserMode: 'auto' | 'chrome' | 'vivaldi'
   popupDefaultView: PopupDefaultView
   fontSize: number
@@ -126,7 +129,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'auto',
+  theme: 'vivaldi',
   customThemes: [],
   themeOverrides: {},
   density: 'comfortable',
@@ -134,14 +137,17 @@ export const DEFAULT_SETTINGS: Settings = {
   panelButtonsPosition: 'bottom',
   groupsBarPosition: 'top',
   searchBarPosition: 'top',
-  panelBarSize: 46,
-  groupsBarSize: 42,
-  searchBarSize: 46,
+  panelBarSize: 34,
+  groupsBarSize: 40,
+  searchBarSize: 40,
+  tabHeight: 30,
+  tabGap: 2,
+  noNestedTabGap: false,
   browserMode: 'auto',
   popupDefaultView: 'search',
-  fontSize: 13,
-  iconSize: 16,
-  uiIconSize: 19,
+  fontSize: 15,
+  iconSize: 19,
+  uiIconSize: 23,
   tabControlIconSize: 12,
   focusSearchOnPanelSwitch: true,
   clearSearchOnPanelSwitch: false,

@@ -1,21 +1,21 @@
 :root {
   color-scheme: light dark;
 
-  /* Default Ceramic Lab (Light) surfaces — Affordance physical foundation */
-  --bg: #eff1f5;
+  /* Default Vivaldi Light neutral surfaces — crisp flat browser utility */
+  --bg: #f5f5f5;
   --surface: #ffffff;
-  --bg-subtle: #e2e6ee;
-  --bg-hover: #e5e9f1;
-  --bg-active: #e2ecf7;
-  --bg-selected: #d7e5f5;
-  --border: #cfd5e0;
-  --border-strong: #b2bac9;
+  --bg-subtle: #ebebee;
+  --bg-hover: #e4e6eb;
+  --bg-active: #f7e4e4;
+  --bg-selected: #f2dada;
+  --border: #d9dbe0;
+  --border-strong: #bfc3cc;
 
-  --text: #14171f;
-  --text-muted: #515a6c;
-  --accent: #1d5b9e;
-  --accent-hover: #174b85;
-  --accent-soft: rgba(29, 91, 158, 0.12);
+  --text: #18191d;
+  --text-muted: #525660;
+  --accent: #dc3232;
+  --accent-hover: #be2626;
+  --accent-soft: rgba(220, 50, 50, 0.12);
   --accent-text: #ffffff;
   --danger: #c42b2b;
   --danger-soft: rgba(196, 43, 43, 0.11);
@@ -26,37 +26,31 @@
   --guide-amber: #b86a0f;
   --guide-amber-soft: rgba(184, 106, 15, 0.12);
 
-  /* Affordance Physical Elevation Tokens (Light) */
-  --bevel-top: rgba(255, 255, 255, 0.92);
-  --bevel-bottom: rgba(18, 24, 38, 0.1);
-  --raise-shadow: inset 0 1px 0 var(--bevel-top), 0 1px 2px rgba(16, 22, 34, 0.08),
-    0 1.5px 0 rgba(16, 22, 34, 0.06);
-  --raise-shadow-hover: inset 0 1px 0 var(--bevel-top), 0 2px 5px rgba(16, 22, 34, 0.11),
-    0 1.5px 0 rgba(16, 22, 34, 0.09);
-  --press-shadow: inset 0 1.5px 3px rgba(16, 22, 34, 0.14);
-  --well-shadow: inset 0 1.5px 3px rgba(16, 22, 34, 0.09), 0 1px 0 rgba(255, 255, 255, 0.78);
-  --well-focus: inset 0 1px 2px rgba(16, 22, 34, 0.06), 0 0 0 3px var(--accent-soft);
-  --accent-key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 1.5px 0 color-mix(in srgb, var(--accent) 62%, #000),
-    0 2px 5px rgba(16, 22, 34, 0.14);
-  --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 var(--border-strong),
-    0 2.5px 3px rgba(16, 22, 34, 0.08);
-  --shadow-sm: 0 1px 2px rgba(16, 22, 34, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  --shadow-md: 0 6px 18px rgba(16, 22, 34, 0.09), 0 1px 3px rgba(16, 22, 34, 0.05);
-  --shadow: 0 12px 30px rgba(14, 19, 30, 0.16), 0 2px 6px rgba(14, 19, 30, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  /* Vivaldi flat surface depth tokens (Light) */
+  --bevel-top: transparent;
+  --bevel-bottom: transparent;
+  --raise-shadow: none;
+  --raise-shadow-hover: none;
+  --press-shadow: none;
+  --well-shadow: none;
+  --well-focus: 0 0 0 2px var(--accent-soft);
+  --accent-key-shadow: none;
+  --kbd-shadow: none;
+  --shadow-sm: 0 1px 2px rgba(16, 20, 28, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 20, 28, 0.09);
+  --shadow: 0 8px 24px rgba(16, 20, 28, 0.14), 0 1px 3px rgba(16, 20, 28, 0.08);
 
-  /* Responsive Kinetic Motion Curves & Radii Hierarchy */
+  /* Crisp native motion curves & compact Vivaldi radii */
   --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-instant: 85ms;
-  --dur-fast: 135ms;
-  --dur-mid: 195ms;
+  --dur-instant: 75ms;
+  --dur-fast: 120ms;
+  --dur-mid: 170ms;
 
-  --r-xs: 5px;
-  --r-sm: 7px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --r-xs: 3px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
   --r-pill: 999px;
 
   /* Harmonized tab group swatches */
@@ -71,41 +65,42 @@
   --grp-orange: #df540c;
 
   /* Sizing & typographic scale */
-  --font-size: 13px;
-  --icon-size: 16px;
-  --ui-icon-size: 17px;
+  --font-size: 15px;
+  --icon-size: 19px;
+  --ui-icon-size: 23px;
   --tab-ctrl-icon-size: 12px;
-  --panel-bar-size: 46px;
-  --groups-bar-size: 42px;
-  --search-bar-size: 46px;
-  --tab-h-base: 33px;
-  --tab-h: max(var(--tab-h-base), calc(var(--icon-size) + 13px), calc(var(--font-size) + 15px));
+  --panel-bar-size: 34px;
+  --groups-bar-size: 40px;
+  --search-bar-size: 40px;
+  --tab-h-base: 30px;
+  --tab-h: max(var(--tab-h-base), calc(var(--icon-size) + 4px), calc(var(--font-size) + 6px));
+  --tab-gap: 2px;
 
-  --font: 'SF Pro Text', 'Segoe UI Variable Text', 'Inter', -apple-system, BlinkMacSystemFont,
+  --font: 'Segoe UI', 'SF Pro Text', 'Inter', -apple-system, BlinkMacSystemFont,
     'Helvetica Neue', system-ui, sans-serif;
-  --font-display: 'SF Pro Display', 'Segoe UI Variable Display', 'Inter', -apple-system,
-    BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: 'Segoe UI', 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
   --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', ui-monospace, Menlo, Consolas,
     monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-color-scheme='light']) {
-    --bg: #171a20;
-    --surface: #222630;
-    --bg-subtle: #101217;
-    --bg-hover: #292e3a;
-    --bg-active: #202d40;
-    --bg-selected: #24344b;
-    --border: #2e3441;
-    --border-strong: #434b5d;
+    --bg: #2e2f37;
+    --surface: #383942;
+    --bg-subtle: #23242a;
+    --bg-hover: #3d3f4a;
+    --bg-active: #3e4559;
+    --bg-selected: #414c66;
+    --border: #434552;
+    --border-strong: #585b6b;
 
-    --text: #eef1f7;
-    --text-muted: #8f99ac;
-    --accent: #5ea2f5;
-    --accent-hover: #79b3f8;
-    --accent-soft: rgba(94, 162, 245, 0.16);
-    --accent-text: #0f141c;
+    --text: #f1f3f8;
+    --text-muted: #a6aebc;
+    --accent: #7aa0ff;
+    --accent-hover: #94b3ff;
+    --accent-soft: rgba(122, 160, 255, 0.16);
+    --accent-text: #14161d;
     --danger: #f57c7c;
     --danger-soft: rgba(245, 124, 124, 0.15);
     --danger-text: #14161d;
@@ -115,25 +110,20 @@
     --guide-amber: #f0b357;
     --guide-amber-soft: rgba(240, 179, 87, 0.16);
 
-    --bevel-top: rgba(255, 255, 255, 0.08);
-    --bevel-bottom: rgba(0, 0, 0, 0.48);
-    --raise-shadow: inset 0 1px 0 var(--bevel-top), 0 1px 2px rgba(0, 0, 0, 0.38),
-      0 1.5px 0 rgba(0, 0, 0, 0.42);
-    --raise-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.45),
-      0 1.5px 0 rgba(0, 0, 0, 0.5);
-    --press-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
-    --well-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(255, 255, 255, 0.05);
-    --well-focus: inset 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 3px var(--accent-soft);
-    --accent-key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
-      0 1.5px 0 rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.35);
-    --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(0, 0, 0, 0.58),
-      0 3px 4px rgba(0, 0, 0, 0.35);
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.44);
-    --shadow: 0 16px 36px rgba(0, 0, 0, 0.56), 0 3px 10px rgba(0, 0, 0, 0.36),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    --bevel-top: transparent;
+    --bevel-bottom: transparent;
+    --raise-shadow: none;
+    --raise-shadow-hover: none;
+    --press-shadow: none;
+    --well-shadow: none;
+    --well-focus: 0 0 0 2px var(--accent-soft);
+    --accent-key-shadow: none;
+    --kbd-shadow: none;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.36);
+    --shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.3);
 
-    --grp-grey: #9da5b8;
+    --grp-grey: #a3abb9;
     --grp-blue: #60a5fa;
     --grp-red: #f87171;
     --grp-yellow: #fbbf24;
@@ -156,25 +146,20 @@
   --guide-amber: #f0b357;
   --guide-amber-soft: rgba(240, 179, 87, 0.16);
 
-  --bevel-top: rgba(255, 255, 255, 0.08);
-  --bevel-bottom: rgba(0, 0, 0, 0.48);
-  --raise-shadow: inset 0 1px 0 var(--bevel-top), 0 1px 2px rgba(0, 0, 0, 0.38),
-    0 1.5px 0 rgba(0, 0, 0, 0.42);
-  --raise-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.45),
-    0 1.5px 0 rgba(0, 0, 0, 0.5);
-  --press-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
-  --well-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.46), 0 1px 0 rgba(255, 255, 255, 0.05);
-  --well-focus: inset 0 1px 3px rgba(0, 0, 0, 0.32), 0 0 0 3px var(--accent-soft);
-  --accent-key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 1.5px 0 rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.35);
-  --kbd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(0, 0, 0, 0.58),
-    0 3px 4px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --shadow-md: 0 8px 22px rgba(0, 0, 0, 0.44);
-  --shadow: 0 16px 36px rgba(0, 0, 0, 0.56), 0 3px 10px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --bevel-top: transparent;
+  --bevel-bottom: transparent;
+  --raise-shadow: none;
+  --raise-shadow-hover: none;
+  --press-shadow: none;
+  --well-shadow: none;
+  --well-focus: 0 0 0 2px var(--accent-soft);
+  --accent-key-shadow: none;
+  --kbd-shadow: none;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.36);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.3);
 
-  --grp-grey: #9da5b8;
+  --grp-grey: #a3abb9;
   --grp-blue: #60a5fa;
   --grp-red: #f87171;
   --grp-yellow: #fbbf24;
@@ -190,8 +175,8 @@
 }
 
 :root[data-density='compact'] {
-  --tab-h-base: 27px;
-  --tab-h: max(var(--tab-h-base), calc(var(--icon-size) + 9px), calc(var(--font-size) + 11px));
+  --tab-h-base: 24px;
+  --tab-h: max(var(--tab-h-base), calc(var(--icon-size) + 4px), calc(var(--font-size) + 6px));
 }
 
 *,
@@ -235,35 +220,33 @@ a {
   color: var(--text);
 }
 
-/* Raised tactile select affordance with clear disclosure chevron */
+/* Clean flat Vivaldi select affordance */
 select {
   -webkit-appearance: none;
   appearance: none;
-  padding-right: 30px !important;
+  padding-right: 28px !important;
   background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23515a6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23555963' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 9px center;
-  box-shadow: var(--raise-shadow);
+  background-position: right 8px center;
   cursor: pointer;
   transition:
     border-color var(--dur-fast) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap),
     background-color var(--dur-fast) var(--ease-snap);
 }
 
 select:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--raise-shadow-hover);
+  background-color: var(--bg-hover);
 }
 
 :root[data-color-scheme='dark'] select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%238f99ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23a4acb9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-color-scheme='light']) select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%238f99ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%23a4acb9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   }
 }
 
@@ -273,24 +256,22 @@ input[type='search']::-webkit-search-decoration {
   appearance: none;
 }
 
-/* Tactile physical rocker switch with kinetic stretch detent */
+/* Flat Vivaldi-native toggle switch */
 input[type='checkbox'].vb-switch {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
-  width: 40px;
-  height: 22px;
+  width: 36px;
+  height: 20px;
   margin: 0;
   border-radius: var(--r-pill);
   border: 1px solid var(--border-strong);
   background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
   cursor: pointer;
   flex-shrink: 0;
   transition:
     background-color var(--dur-fast) var(--ease-snap),
-    border-color var(--dur-fast) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap);
+    border-color var(--dur-fast) var(--ease-snap);
 }
 
 input[type='checkbox'].vb-switch::after {
@@ -298,16 +279,12 @@ input[type='checkbox'].vb-switch::after {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--bevel-top);
+  background: var(--text-muted);
   transition:
     transform var(--dur-fast) var(--ease-snap),
-    width var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-fast) var(--ease-snap),
     background-color var(--dur-fast) var(--ease-snap);
 }
 
@@ -317,28 +294,17 @@ input[type='checkbox'].vb-switch:hover:not(:disabled) {
 
 input[type='checkbox'].vb-switch:checked {
   background: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 78%, #000);
-  box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.24);
+  border-color: var(--accent);
 }
 
 input[type='checkbox'].vb-switch:checked::after {
-  transform: translateX(18px);
+  transform: translateX(16px);
   background: var(--accent-text);
-  border-color: transparent;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-input[type='checkbox'].vb-switch:active:not(:disabled)::after {
-  width: 19px;
-}
-
-input[type='checkbox'].vb-switch:checked:active:not(:disabled)::after {
-  transform: translateX(15px);
 }
 
 input[type='checkbox'].vb-switch:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 input[type='checkbox'].vb-switch:focus-visible {
@@ -346,15 +312,13 @@ input[type='checkbox'].vb-switch:focus-visible {
   outline-offset: 2px;
 }
 
-/* Tactile machined range slider */
+/* Flat Vivaldi range slider */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: var(--r-pill);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
+  background: var(--border-strong);
   outline: none;
   cursor: pointer;
 }
@@ -362,21 +326,17 @@ input[type='range'] {
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1.5px solid var(--accent);
-  box-shadow: var(--raise-shadow);
+  background: var(--accent);
+  border: 2px solid var(--surface);
   cursor: grab;
-  transition:
-    transform var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap);
+  transition: transform var(--dur-instant) var(--ease-snap);
 }
 
 input[type='range']::-webkit-slider-thumb:hover {
   transform: scale(1.12);
-  box-shadow: var(--raise-shadow-hover);
 }
 
 input[type='range']::-webkit-slider-thumb:active {
@@ -385,7 +345,7 @@ input[type='range']::-webkit-slider-thumb:active {
 }
 
 input[type='range']:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--accent-soft), var(--raise-shadow);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* Sculpted mechanical keycap baseline */

@@ -164,15 +164,9 @@ onMounted(load)
 }
 
 .section-count {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 0 6px;
-  height: 17px;
-  line-height: 17px;
-  border-radius: 99px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
   color: var(--text-muted);
 }
 
@@ -181,24 +175,22 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   height: var(--tab-h);
-  padding: 0 9px;
-  margin: 1.5px 7px;
+  padding: 0 8px;
+  margin: 1px 6px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .row:hover {
-  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
-  border-color: var(--border);
+  background: var(--bg-hover);
 }
 
 .row.search-focus {
   border-color: var(--accent);
-  box-shadow: var(--raise-shadow);
-  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
+  background: var(--bg-active);
 }
 
 .fav {
@@ -225,20 +217,19 @@ onMounted(load)
 
 /* Always-discoverable tactile Reopen affordance */
 .reopen-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1.5px 8px;
-  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--raise-shadow);
+  background: var(--bg-subtle);
   color: var(--text-muted);
   flex-shrink: 0;
   transition: border-color 0.1s ease, color 0.1s ease, background-color 0.1s ease;
 }
 
 .closed-row:hover .reopen-pill {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -263,12 +254,11 @@ onMounted(load)
 .action-kbd {
   display: inline-flex;
   align-items: center;
-  height: 19px;
+  height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-radius: var(--r-xs);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   background: var(--surface);
-  box-shadow: var(--kbd-shadow);
   color: var(--accent);
   font-size: 10px;
   font-weight: 600;
@@ -280,11 +270,10 @@ onMounted(load)
 }
 
 .empty-well {
-  padding: 24px 16px;
-  border-radius: 11px;
-  border: 1.5px dashed var(--border-strong);
-  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
-  box-shadow: var(--well-shadow);
+  padding: 20px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   text-align: center;
   color: var(--text-muted);
   font-size: 12.5px;

@@ -622,12 +622,15 @@ onUnmounted(() => {
 <style scoped>
 .rail {
   min-width: 0;
-  position: sticky;
-  top: 28px;
+  background: var(--bg-subtle);
+  border-right: 1px solid var(--border);
+  padding: 24px 14px;
 }
 
 .rail-inner {
   min-width: 0;
+  position: sticky;
+  top: 24px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -656,47 +659,39 @@ onUnmounted(() => {
 }
 
 .logo-bezel {
-  width: 42px;
-  height: 42px;
-  padding: 3px;
-  border-radius: 11px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--raise-shadow);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
   flex-shrink: 0;
 }
 
 .logo {
   width: 100%;
   height: 100%;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   display: block;
 }
 
 .brand-name {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 18px;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .brand-sub {
   font-size: 12px;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
-/* Recessed instrument navigation channel */
+/* Native Vivaldi flat settings navigation rail */
 .rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 5px;
-  border-radius: 11px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
+  gap: 2px;
+  padding: 0;
 }
 
 .nav-item {
@@ -705,26 +700,24 @@ onUnmounted(() => {
   background: transparent;
   color: var(--text-muted);
   text-align: left;
-  padding: 8px 12px;
-  border-radius: 7.5px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease,
-    border-color 0.1s ease;
+  transition: background-color 0.1s ease, color 0.1s ease;
 }
 
 .nav-item:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  background: var(--bg-hover);
 }
 
 .nav-item.active {
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--bg-active);
+  color: var(--text);
   font-weight: 600;
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
-  box-shadow: var(--raise-shadow);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
 .nav-item:focus-visible,
@@ -744,28 +737,19 @@ onUnmounted(() => {
 .guide-btn {
   width: 100%;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
   font-size: 12px;
   font-weight: 600;
-  padding: 8px 12px;
+  padding: 7px 12px;
   text-align: center;
   cursor: pointer;
-  transition:
-    background-color var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+  transition: background-color var(--dur-instant) var(--ease-snap);
 }
 
 .guide-btn:hover {
   background: var(--bg-hover);
-  box-shadow: var(--raise-shadow-hover);
-}
-
-.guide-btn:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
 }
 
 .status-pill {
@@ -790,13 +774,12 @@ onUnmounted(() => {
   background: var(--accent);
 }
 
-/* Mechanical 3D Keycaps & Empty Key Sockets */
+/* Flat Vivaldi Keycaps */
 .kbd {
-  padding: 4px 11px;
+  padding: 3px 9px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
-  background: var(--surface);
-  box-shadow: var(--kbd-shadow);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -805,22 +788,18 @@ onUnmounted(() => {
 
 .kbd.unset {
   color: var(--text-muted);
-  border-style: dashed;
-  background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
+  border-color: var(--border);
+  background: transparent;
   font-weight: 500;
 }
 
 .nested-box {
-  margin: 4px 0 10px;
-  padding: 13px 15px;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
-  border-radius: 10px;
+  margin: 0 0 6px;
+  padding: 12px 0 12px 16px;
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .nested-row {
@@ -840,24 +819,23 @@ onUnmounted(() => {
 .chip-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 
 .chip-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 7px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+  background: transparent;
   color: var(--text-muted);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   user-select: none;
-  transition: border-color 0.1s ease, background-color 0.1s ease, color 0.1s ease,
-    box-shadow 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease, color 0.1s ease;
 }
 
 .chip-toggle input {
@@ -866,10 +844,10 @@ onUnmounted(() => {
 }
 
 .chip-toggle.on {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
+  font-weight: 600;
 }
 
 .chip-toggle:focus-within {
@@ -882,14 +860,14 @@ onUnmounted(() => {
     position: sticky;
     top: 0;
     z-index: 20;
-    margin: 0 -16px;
     padding: 10px 16px;
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
-    backdrop-filter: blur(10px);
+    background: var(--bg-subtle);
+    border-right: none;
     border-bottom: 1px solid var(--border);
   }
 
   .rail-inner {
+    position: static;
     gap: 9px;
   }
 

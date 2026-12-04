@@ -19,6 +19,7 @@ const props = defineProps<{
   groupTitle: string
   isSavedEmpty?: boolean
   isFiltering?: boolean
+  noNestedTabGap?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -221,6 +222,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   <div
     ref="containerRef"
     class="tab-tree"
+    :class="{ 'no-nested-gap': noNestedTabGap }"
     role="tree"
     :aria-label="`${groupTitle} tabs`"
     @contextmenu.self.prevent="emit('panelContextMenu', $event)"
@@ -315,6 +317,7 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           'search-focus': highlightedId === node.id,
           discarded: node.tab.discarded,
           'is-folded': node.folded,
+          'is-nested': node.level > 0,
           'can-drag': !isFiltering,
           dragging: isDraggingUi && draggedSubtreeSet.has(node.id),
           'drop-before': dragOverId === node.id && dragPosition === 'before',
@@ -359,17 +362,13 @@ function onAuxClick(e: MouseEvent, tabId: number) {
           </svg>
         </span>
 
-        <div
-          class="tab-icon-slot"
-          :class="{ 'has-children': node.hasChildren, folded: node.folded }"
-        >
-          <SiteFavicon class="favicon" :src="getTabFaviconUrl(node.tab)" lazy />
-
+        <span class="fold-gutter">
           <button
             v-if="node.hasChildren"
             type="button"
             tabindex="-1"
             class="fold-btn"
+            :class="{ folded: node.folded }"
             :title="node.folded ? 'Expand branch' : 'Fold branch'"
             :aria-label="node.folded ? 'Expand branch' : 'Fold branch'"
             :aria-expanded="!node.folded"
@@ -392,6 +391,10 @@ function onAuxClick(e: MouseEvent, tabId: number) {
               />
             </svg>
           </button>
+        </span>
+
+        <div class="tab-icon-slot">
+          <SiteFavicon class="favicon" :src="getTabFaviconUrl(node.tab)" lazy />
         </div>
 
         <span class="tab-title">{{ node.tab.title || node.tab.url || 'New tab' }}</span>
@@ -520,92 +523,88 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 <style scoped>
 .tab-tree {
-  --tree-indent: 16px;
+  --tree-indent: 14px;
   container-type: inline-size;
   container-name: tab-tree;
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: 6px 0 18px;
+  padding: 3px 0 12px;
 }
 
 .tab-row {
+  --row-gap: var(--tab-gap, 1px);
   position: relative;
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 6px;
+  gap: 5px;
   height: var(--tab-h);
-  padding-left: calc(9px + var(--level, 0) * var(--tree-indent));
-  padding-right: 6px;
-  margin: 1.5px 7px;
+  padding-left: calc(5px + var(--level, 0) * var(--tree-indent));
+  padding-right: 5px;
+  margin: 0 5px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   user-select: none;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
     border-color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap),
     padding-left var(--dur-fast) var(--ease-out);
 }
 
+.tab-tree.no-nested-gap .tab-row.is-nested {
+  --row-gap: 1px;
+}
+
+.tab-row + .tab-row {
+  margin-top: var(--row-gap);
+}
+
 .tab-row:hover {
-  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
-  border-color: var(--border);
+  background: var(--bg-hover);
 }
 
 .tab-row.selected {
-  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
-  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
-  border-style: dashed;
+  background: var(--bg-selected);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
 .tab-row.active-ancestor {
-  background: color-mix(in srgb, var(--bg-active) 65%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: color-mix(in srgb, var(--bg-active) 55%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
-/* Raised tactile active tab plate — unmistakably distinct from flat multi-select */
+/* Native Vivaldi flat active row — crisp tinted surface fill & semibold title */
 .tab-row.active {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--border-strong));
-  border-style: solid;
-  box-shadow: var(--raise-shadow);
+  background: var(--bg-active);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
 .tab-row.search-focus {
   border-color: var(--accent);
-  border-style: solid;
-  box-shadow: var(--raise-shadow);
-  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
+  background: var(--bg-active);
 }
 
 .tab-row.active.search-focus {
-  background: color-mix(in srgb, var(--bg-active) 82%, var(--surface));
+  border-color: var(--accent);
+  background: var(--bg-selected);
 }
 
 .tab-row.dragging {
   opacity: 0.36;
-  border-style: dashed;
   border-color: var(--border-strong);
 }
 
-/* Unloaded / sleeping tab signifier */
-.tab-row.discarded:not(.active):not(:hover) {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--border) 65%, transparent);
+/* Quiet upright unloaded tab state — readable without dashed box clutter */
+.tab-row.discarded:not(.active):not(.search-focus) .tab-title {
+  color: var(--text-muted);
 }
 
-.tab-row.discarded .tab-title,
 .tab-row.discarded .favicon,
 .tab-row.discarded .favicon-fallback {
-  opacity: 0.56;
-}
-
-.tab-row.discarded .tab-title {
-  font-style: italic;
+  opacity: 0.48;
 }
 
 /* Precision Drop Affordances */
@@ -710,34 +709,34 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   background: var(--accent);
 }
 
-/* Tactile Tree Hierarchy Guides */
+/* Clear 1.5px Tree Hierarchy Guides (continuous across any tab spacing) */
 .tree-guide {
   position: absolute;
-  left: calc((var(--guide-depth, 1) - 1) * var(--tree-indent) + 16px);
-  top: -2px;
-  bottom: -2px;
+  left: calc((var(--guide-depth, 1) - 1) * var(--tree-indent) + 11px);
+  top: calc(-1 * var(--row-gap) - 1px);
+  bottom: -1px;
   width: 1.5px;
-  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
+  background: color-mix(in srgb, var(--text-muted) 56%, var(--border-strong));
   pointer-events: none;
 }
 
 .tree-guide.tree-elbow::after {
   content: '';
   position: absolute;
-  top: 50%;
+  bottom: calc(var(--tab-h) / 2);
   left: 0;
-  width: 7px;
+  width: 8px;
   height: 1.5px;
-  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
+  background: color-mix(in srgb, var(--text-muted) 56%, var(--border-strong));
 }
 
 .tree-guide.tree-corner {
-  bottom: 50%;
+  bottom: calc(50% - 0.75px);
   width: 8px;
   background: transparent;
-  border-left: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
-  border-bottom: 1.5px solid color-mix(in srgb, var(--border-strong) 80%, transparent);
-  border-bottom-left-radius: 5px;
+  border-left: 1.5px solid color-mix(in srgb, var(--text-muted) 56%, var(--border-strong));
+  border-bottom: 1.5px solid color-mix(in srgb, var(--text-muted) 56%, var(--border-strong));
+  border-bottom-left-radius: 3px;
 }
 
 /* Subtle 6-Dot Drag Grip Handle */
@@ -764,74 +763,52 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   opacity: 0.55;
 }
 
-.tab-icon-slot {
-  position: relative;
-  width: max(24px, var(--icon-size), calc(var(--tab-ctrl-icon-size) + 12px));
-  height: max(24px, var(--icon-size), calc(var(--tab-ctrl-icon-size) + 12px));
-  display: flex;
+.fold-gutter {
+  width: 13px;
+  height: 15px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-/* Raised tactile fold disclosure button */
+/* Always-discoverable quiet Vivaldi branch disclosure chevron */
 .fold-btn {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 13px;
+  height: 15px;
   padding: 0;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  display: flex;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-radius: 6px;
-  opacity: 0;
-  pointer-events: none;
-  box-shadow: var(--raise-shadow);
+  border-radius: var(--r-xs);
+  opacity: 0.85;
   transition:
     opacity var(--dur-instant) var(--ease-snap),
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
-.tab-row:hover .tab-icon-slot.has-children .fold-btn,
-.tab-icon-slot.has-children.folded .fold-btn {
+.tab-row:hover .fold-btn,
+.fold-btn.folded {
   opacity: 1;
-  pointer-events: auto;
 }
 
-.tab-icon-slot.has-children.folded .fold-btn {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+.fold-btn.folded {
   color: var(--accent);
-}
-
-.tab-row:hover .tab-icon-slot.has-children .favicon,
-.tab-row:hover .tab-icon-slot.has-children .favicon-fallback,
-.tab-icon-slot.has-children.folded .favicon,
-.tab-icon-slot.has-children.folded .favicon-fallback {
-  opacity: 0;
 }
 
 .fold-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  box-shadow: var(--raise-shadow-hover);
-}
-
-.fold-btn:active {
-  transform: translateY(1px) scale(0.95);
-  box-shadow: var(--press-shadow);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
 }
 
 .chevron {
-  width: var(--tab-ctrl-icon-size);
-  height: var(--tab-ctrl-icon-size);
+  width: 11px;
+  height: 11px;
   transition: transform var(--dur-fast) var(--ease-snap);
 }
 
@@ -839,15 +816,23 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   transform: rotate(-90deg);
 }
 
+.tab-icon-slot {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .favicon,
 .favicon-fallback {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3.5px;
+  border-radius: var(--r-xs);
   flex-shrink: 0;
   object-fit: contain;
   color: var(--text-muted);
-  transition: opacity var(--dur-instant) var(--ease-snap);
 }
 
 .tab-title {
@@ -856,6 +841,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 450;
+  line-height: 1.3;
   letter-spacing: -0.005em;
 }
 
@@ -864,55 +851,56 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   font-weight: 600;
 }
 
-/* Container-adaptive inline domain hostname (revealed on wide sidebars >= 330px) */
+/* Quiet inline domain hostname — shown only on wide panels so narrow rows stay crisp and compact */
 .tab-host {
   display: none;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 1.35;
   color: var(--text-muted);
-  opacity: 0.78;
-  max-width: 118px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-/* Raised clickable folded branch pill */
+.tab-row:hover .tab-host,
+.tab-row.active .tab-host,
+.tab-row.search-focus .tab-host {
+  display: none;
+}
+
+/* Quiet clickable folded child counter */
 .branch-badge {
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 1px 7px;
-  border-radius: var(--r-pill);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
-  background: var(--surface);
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: var(--accent-soft);
   color: var(--accent);
-  box-shadow: var(--raise-shadow);
   flex-shrink: 0;
   cursor: pointer;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .branch-badge.has-active {
   background: var(--accent);
-  border-color: transparent;
   color: var(--accent-text);
-  box-shadow: var(--accent-key-shadow);
 }
 
 .branch-badge:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
   color: var(--accent);
 }
 
-.branch-badge:active {
-  transform: translateY(1px) scale(0.95);
-  box-shadow: var(--press-shadow);
+.branch-badge.has-active:hover {
+  background: var(--accent-hover);
+  color: var(--accent-text);
 }
 
 .focus-kbd {
@@ -922,9 +910,8 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   height: 18px;
   padding: 0 5px;
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--surface);
-  box-shadow: var(--kbd-shadow);
   font-size: 10px;
   font-weight: 600;
   color: var(--accent);
@@ -933,13 +920,13 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .icon-action,
 .close-btn {
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  width: max(23px, calc(var(--tab-ctrl-icon-size) + 11px));
-  height: max(23px, calc(var(--tab-ctrl-icon-size) + 11px));
-  border-radius: 6px;
+  width: max(22px, calc(var(--tab-ctrl-icon-size) + 10px));
+  height: max(22px, calc(var(--tab-ctrl-icon-size) + 10px));
+  border-radius: var(--r-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -947,24 +934,16 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   padding: 0;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
     color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap),
     opacity var(--dur-instant) var(--ease-snap);
 }
 
 .icon-action {
   color: var(--accent);
-  background: var(--surface);
-  border-color: var(--border);
-  box-shadow: var(--raise-shadow);
 }
 
 .icon-action.muted {
   color: var(--text-muted);
-  background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
 }
 
 .icon-action svg,
@@ -974,58 +953,47 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .close-btn {
-  opacity: 0;
+  display: none;
 }
 
 .tab-row:hover .close-btn,
 .tab-row.active .close-btn,
 .tab-row.search-focus .close-btn {
-  opacity: 1;
+  display: flex;
 }
 
 .close-btn:hover,
 .icon-action:hover {
-  background: var(--surface);
-  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .close-btn:hover {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: var(--danger-soft);
 }
 
-.close-btn:active,
-.icon-action:active {
-  transform: translateY(1px) scale(0.92);
-  box-shadow: var(--press-shadow);
-}
-
-/* Recessed dashed New Tab slot that raises into a key on hover */
+/* Quiet flat Vivaldi New Tab action */
 .new-tab-row {
   display: flex;
   align-items: center;
   flex-shrink: 0;
   gap: 8px;
-  width: calc(100% - 14px);
+  width: calc(100% - 12px);
   height: var(--tab-h);
-  margin: 6px 7px 0;
-  padding: 0 9px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--bg-subtle) 50%, transparent);
+  margin: 4px 6px 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
   color: var(--text-muted);
   cursor: pointer;
   font-weight: 500;
   text-align: left;
   transition:
-    background-color var(--dur-fast) var(--ease-snap),
-    color var(--dur-fast) var(--ease-snap),
-    border-color var(--dur-fast) var(--ease-snap),
-    box-shadow var(--dur-fast) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    background-color var(--dur-instant) var(--ease-snap),
+    color var(--dur-instant) var(--ease-snap),
+    border-color var(--dur-instant) var(--ease-snap);
 }
 
 .new-tab-plus {
@@ -1044,27 +1012,18 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .new-tab-row:hover {
-  border-style: solid;
-  border-color: var(--border-strong);
-  background: var(--surface);
+  background: var(--bg-hover);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .new-tab-row:hover .new-tab-plus {
   color: var(--accent);
 }
 
-.new-tab-row:active {
-  transform: translateY(1px) scale(0.99);
-  box-shadow: var(--press-shadow);
-}
-
 .new-tab-row.drop-end {
-  border-style: solid;
   border-color: var(--accent);
-  box-shadow: inset 0 2.5px 0 var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: inset 0 2px 0 var(--accent);
+  background: var(--bg-active);
 }
 
 .empty-state.drop-end .empty-well {
@@ -1091,11 +1050,10 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .empty-well {
   width: 100%;
-  padding: 22px 18px;
-  border-radius: 12px;
-  border: 1.5px dashed var(--border-strong);
-  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
-  box-shadow: var(--well-shadow);
+  padding: 20px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   text-align: center;
   color: var(--text-muted);
   display: flex;
@@ -1105,12 +1063,11 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .empty-glyph {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--raise-shadow);
   color: var(--accent);
   display: inline-flex;
   align-items: center;
@@ -1119,12 +1076,12 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 }
 
 .empty-glyph svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 .empty-title {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 13.5px;
   color: var(--text);
 }
@@ -1145,49 +1102,34 @@ function onAuxClick(e: MouseEvent, tabId: number) {
 
 .primary-btn,
 .secondary-btn {
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border-strong);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    border-color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    border-color var(--dur-instant) var(--ease-snap);
 }
 
 .primary-btn {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
-  box-shadow: var(--accent-key-shadow);
 }
 
 .primary-btn:hover {
   background: var(--accent-hover);
 }
 
-.primary-btn:active {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: var(--press-shadow);
-}
-
 .secondary-btn {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .secondary-btn:hover {
   background: var(--bg-hover);
-  box-shadow: var(--raise-shadow-hover);
-}
-
-.secondary-btn:active {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: var(--press-shadow);
 }
 
 /* Container-adaptive tree rhythm & hostname reveal */
@@ -1197,25 +1139,29 @@ function onAuxClick(e: MouseEvent, tabId: number) {
   }
 
   .tab-row {
-    margin: 1px 4px;
+    margin: 0 4px;
     padding-left: calc(6px + var(--level, 0) * var(--tree-indent));
+  }
+
+  .tab-row + .tab-row {
+    margin-top: var(--row-gap);
   }
 
   .new-tab-row {
     width: calc(100% - 8px);
-    margin: 5px 4px 0;
+    margin: 4px 4px 0;
   }
 }
 
-@container tab-tree (min-width: 330px) {
+@container tab-tree (min-width: 380px) {
   .tab-host {
     display: inline-block;
   }
 }
 
-@container tab-tree (min-width: 380px) {
+@container tab-tree (min-width: 420px) {
   .tab-tree {
-    --tree-indent: 18px;
+    --tree-indent: 16px;
   }
 }
 </style>

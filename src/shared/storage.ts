@@ -86,6 +86,11 @@ export function normalizeSettings(raw: unknown): Settings {
   const panelBarSize = clampBarSize(obj.panelBarSize, 30, 80, DEFAULT_SETTINGS.panelBarSize)
   const groupsBarSize = clampBarSize(obj.groupsBarSize, 30, 160, DEFAULT_SETTINGS.groupsBarSize)
   const searchBarSize = clampBarSize(obj.searchBarSize, 30, 72, DEFAULT_SETTINGS.searchBarSize)
+  const fallbackTabHeight = obj.density === 'compact' ? 24 : DEFAULT_SETTINGS.tabHeight
+  const tabHeight = clampBarSize(obj.tabHeight, 20, 48, fallbackTabHeight)
+  const tabGap = clampBarSize(obj.tabGap, 0, 12, DEFAULT_SETTINGS.tabGap)
+  const noNestedTabGap =
+    typeof obj.noNestedTabGap === 'boolean' ? obj.noNestedTabGap : DEFAULT_SETTINGS.noNestedTabGap
   return {
     ...DEFAULT_SETTINGS,
     ...(obj as Partial<Settings>),
@@ -96,6 +101,9 @@ export function normalizeSettings(raw: unknown): Settings {
     panelBarSize,
     groupsBarSize,
     searchBarSize,
+    tabHeight,
+    tabGap,
+    noNestedTabGap,
     customThemes: toArray(obj.customThemes),
     themeOverrides: overrides,
   }

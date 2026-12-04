@@ -623,19 +623,17 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 27px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
   color: var(--text);
-  box-shadow: var(--raise-shadow);
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease,
-    transform 0.08s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
 }
 
 .tb-btn svg {
@@ -646,22 +644,23 @@ onUnmounted(() => {
 }
 
 .tb-btn:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--raise-shadow-hover);
+  background: var(--bg-hover);
+  border-color: var(--border);
 }
 
 .tb-btn:hover svg {
   color: var(--accent);
 }
 
-.tb-btn:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
+.tb-btn.tb-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
-.tb-btn.tb-accent {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  color: var(--accent);
+.tb-btn.tb-accent:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .tb-btn.tb-accent svg {
@@ -691,12 +690,12 @@ onUnmounted(() => {
   gap: 7px;
   height: var(--tab-h);
   padding-right: 7px;
-  margin: 1.5px 7px;
+  margin: 1px 6px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .row.is-folder .title {
@@ -704,15 +703,13 @@ onUnmounted(() => {
 }
 
 .row:hover {
-  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
-  border-color: var(--border);
+  background: var(--bg-hover);
 }
 
 .row.search-focus,
 .row.revealed {
   border-color: var(--accent);
-  box-shadow: var(--raise-shadow);
-  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
+  background: var(--bg-active);
 }
 
 .row.dragging {
@@ -768,21 +765,18 @@ onUnmounted(() => {
 }
 
 .folder-chev-well {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--raise-shadow);
+  width: 15px;
+  height: 15px;
+  border-radius: var(--r-xs);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .folder-chev {
-  width: 10px;
-  height: 10px;
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 11px;
+  height: 11px;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .folder-chev.open {
@@ -797,14 +791,9 @@ onUnmounted(() => {
 }
 
 .folder-count {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 0 5px;
-  height: 16px;
-  line-height: 16px;
-  border-radius: 99px;
-  background: var(--bg-subtle);
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -846,19 +835,18 @@ onUnmounted(() => {
 
 .row-btn {
   display: none;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: none;
+  background: transparent;
   color: var(--text-muted);
-  box-shadow: var(--raise-shadow);
   cursor: pointer;
-  width: 23px;
-  height: 23px;
-  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
   align-items: center;
   justify-content: center;
   padding: 0;
   flex-shrink: 0;
-  transition: border-color 0.1s ease, color 0.1s ease, transform 0.08s ease;
+  transition: background-color 0.1s ease, color 0.1s ease;
 }
 
 .row-btn svg {
@@ -872,18 +860,12 @@ onUnmounted(() => {
 }
 
 .row-btn:hover {
-  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--text);
-}
-
-.row-btn:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
 }
 
 .row-btn.del:hover {
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: var(--danger-soft);
 }
 
@@ -892,11 +874,10 @@ onUnmounted(() => {
 }
 
 .empty-well {
-  padding: 24px 16px;
-  border-radius: 11px;
-  border: 1.5px dashed var(--border-strong);
-  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
-  box-shadow: var(--well-shadow);
+  padding: 20px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   text-align: center;
   color: var(--text-muted);
   font-size: 12.5px;

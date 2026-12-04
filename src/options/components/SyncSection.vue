@@ -251,11 +251,10 @@ async function openBrowserSyncSettings() {
 }
 
 .sync-chip {
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
 }
 
 .sync-meter-wrap {
@@ -283,11 +282,10 @@ async function openBrowserSyncSettings() {
 
 .sync-meter-track {
   width: 152px;
-  height: 8px;
+  height: 7px;
   border-radius: 99px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
   overflow: hidden;
   padding: 1px;
 }

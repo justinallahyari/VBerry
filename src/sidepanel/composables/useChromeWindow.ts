@@ -105,6 +105,8 @@ function applyThemeAndCss(s: Settings): void {
   root.style.setProperty('--panel-bar-size', `${s.panelBarSize}px`)
   root.style.setProperty('--groups-bar-size', `${s.groupsBarSize}px`)
   root.style.setProperty('--search-bar-size', `${s.searchBarSize}px`)
+  root.style.setProperty('--tab-h-base', `${s.tabHeight}px`)
+  root.style.setProperty('--tab-gap', `${s.tabGap}px`)
 
   let styleEl = document.getElementById('vberry-custom-css') as HTMLStyleElement | null
   if (s.customCss.trim()) {

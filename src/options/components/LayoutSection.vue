@@ -39,7 +39,9 @@ const LAYOUT_KEYS = [
   'panelBarSize',
   'groupsBarSize',
   'searchBarSize',
-  'density',
+  'tabHeight',
+  'tabGap',
+  'noNestedTabGap',
   'hideUnifiedSearchInSidePanel',
 ] as const satisfies ReadonlyArray<keyof Settings>
 
@@ -332,32 +334,63 @@ function resetLayout() {
 
       <div class="setting-row">
         <div>
-          <div class="label">Row density</div>
-          <div class="desc">Compact fits more open tabs into a single screen height.</div>
+          <div class="label">Tab height</div>
+          <div class="desc">Adjust the height of each tab and list row in the side panel.</div>
         </div>
-        <div class="seg-group" role="radiogroup" aria-label="Row density">
-          <button
-            type="button"
-            role="radio"
-            class="seg-btn"
-            :class="{ active: settings.density === 'comfortable' }"
-            :aria-checked="settings.density === 'comfortable'"
-            @click="emit('updateSetting', 'density', 'comfortable')"
-          >
-            Comfortable
-          </button>
-          <button
-            type="button"
-            role="radio"
-            class="seg-btn"
-            :class="{ active: settings.density === 'compact' }"
-            :aria-checked="settings.density === 'compact'"
-            @click="emit('updateSetting', 'density', 'compact')"
-          >
-            Compact
-          </button>
+        <div class="range-wrap">
+          <input
+            type="range"
+            aria-label="Tab height"
+            min="20"
+            max="48"
+            step="1"
+            :value="settings.tabHeight"
+            @input="
+              emit('updateSetting', 'tabHeight', Number(($event.target as HTMLInputElement).value))
+            "
+          />
+          <span class="range-val">{{ settings.tabHeight }}px</span>
         </div>
       </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="label">Tab spacing</div>
+          <div class="desc">Adjust the vertical gap between tabs in the side panel.</div>
+        </div>
+        <div class="range-wrap">
+          <input
+            type="range"
+            aria-label="Tab spacing"
+            min="0"
+            max="12"
+            step="1"
+            :value="settings.tabGap"
+            @input="
+              emit('updateSetting', 'tabGap', Number(($event.target as HTMLInputElement).value))
+            "
+          />
+          <span class="range-val">{{ settings.tabGap }}px</span>
+        </div>
+      </div>
+
+      <label class="setting-row check-row">
+        <div>
+          <div class="label">No extra spacing between nested tabs</div>
+          <div class="desc">
+            Keep nested child tabs tightly grouped at 1px while applying your tab spacing between
+            top-level branches.
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          class="vb-switch"
+          :checked="settings.noNestedTabGap"
+          @change="
+            emit('updateSetting', 'noNestedTabGap', ($event.target as HTMLInputElement).checked)
+          "
+        />
+      </label>
 
       <label class="setting-row check-row">
         <div>

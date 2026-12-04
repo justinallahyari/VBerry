@@ -14,56 +14,64 @@ const activeStep = ref('step-keys')
 
 const STEP_IDS = ['step-keys', 'step-style', 'step-browser', 'step-vivaldi'] as const
 
-const QUICK_THEMES = computed(() => {
-  const browserThemeId: ThemeId = vivaldiDetected.value ? 'vivaldi' : 'chrome'
-  const browserLabel = vivaldiDetected.value ? 'Vivaldi Match' : 'Chrome Match'
-  return [
-    {
-      id: 'auto' as ThemeId,
-      name: 'System Auto',
-      desc: 'Ceramic Lab & Anodized Slate',
-      split: true,
-      light: getEffectivePresetPalette('light'),
-      dark: getEffectivePresetPalette('dark'),
-    },
-    {
-      id: browserThemeId,
-      name: browserLabel,
-      desc: 'Matches browser chrome',
-      split: true,
-      light: getEffectivePresetPalette(vivaldiDetected.value ? 'vivaldi-light' : 'chrome-light'),
-      dark: getEffectivePresetPalette(vivaldiDetected.value ? 'vivaldi-dark' : 'chrome-dark'),
-    },
-    {
-      id: 'light' as ThemeId,
-      name: 'Ceramic Lab',
-      desc: 'Daylight aluminum & cobalt',
-      split: false,
-      palette: getEffectivePresetPalette('light'),
-    },
-    {
-      id: 'dark' as ThemeId,
-      name: 'Anodized Slate',
-      desc: 'Deep graphite & sky cobalt',
-      split: false,
-      palette: getEffectivePresetPalette('dark'),
-    },
-    {
-      id: 'paper' as ThemeId,
-      name: 'Warm Paper',
-      desc: 'Cotton & persimmon',
-      split: false,
-      palette: getEffectivePresetPalette('paper'),
-    },
-    {
-      id: 'pine' as ThemeId,
-      name: 'Evergreen Studio',
-      desc: 'Spruce dark & sage',
-      split: false,
-      palette: getEffectivePresetPalette('pine'),
-    },
-  ]
-})
+const QUICK_THEMES = computed(() => [
+  {
+    id: 'vivaldi' as ThemeId,
+    name: 'Vivaldi Default',
+    desc: 'Native Vivaldi Light & Dark chrome',
+    split: true,
+    light: getEffectivePresetPalette('vivaldi-light'),
+    dark: getEffectivePresetPalette('vivaldi-dark'),
+  },
+  {
+    id: 'chrome' as ThemeId,
+    name: 'Chrome Default',
+    desc: 'Matches Google Chrome Light & Dark',
+    split: true,
+    light: getEffectivePresetPalette('chrome-light'),
+    dark: getEffectivePresetPalette('chrome-dark'),
+  },
+  {
+    id: 'auto' as ThemeId,
+    name: 'System Auto',
+    desc: 'Ceramic Lab & Anodized Slate',
+    split: true,
+    light: getEffectivePresetPalette('light'),
+    dark: getEffectivePresetPalette('dark'),
+  },
+  {
+    id: 'dark' as ThemeId,
+    name: 'Anodized Slate',
+    desc: 'Deep graphite & sky cobalt',
+    split: false,
+    palette: getEffectivePresetPalette('dark'),
+  },
+  {
+    id: 'paper' as ThemeId,
+    name: 'Warm Paper',
+    desc: 'Cotton & persimmon',
+    split: false,
+    palette: getEffectivePresetPalette('paper'),
+  },
+  {
+    id: 'pine' as ThemeId,
+    name: 'Evergreen Studio',
+    desc: 'Spruce dark & sage',
+    split: false,
+    palette: getEffectivePresetPalette('pine'),
+  },
+])
+
+function isQuickThemeSelected(id: ThemeId): boolean {
+  if (settings.value.theme === id) return true
+  if (id === 'vivaldi') {
+    return settings.value.theme === 'vivaldi-light' || settings.value.theme === 'vivaldi-dark'
+  }
+  if (id === 'chrome') {
+    return settings.value.theme === 'chrome-light' || settings.value.theme === 'chrome-dark'
+  }
+  return false
+}
 
 function flashNotice(msg: string) {
   savedNotice.value = msg
@@ -72,11 +80,15 @@ function flashNotice(msg: string) {
   }, 2000)
 }
 
-async function applyQuickSetting<K extends keyof Settings>(key: K, value: Settings[K], msg: string) {
-  settings.value = { ...settings.value, [key]: value }
+async function applyQuickBatch(patch: Partial<Settings>, msg: string) {
+  settings.value = { ...settings.value, ...patch }
   applyVisualTheme(settings.value)
-  await saveSettings({ [key]: value })
+  await saveSettings(patch)
   flashNotice(msg)
+}
+
+async function applyQuickSetting<K extends keyof Settings>(key: K, value: Settings[K], msg: string) {
+  await applyQuickBatch({ [key]: value }, msg)
 }
 
 interface CommandCard {
@@ -330,7 +342,7 @@ onUnmounted(() => {
       <section id="step-style" class="step-section">
         <div class="section-head">
           <div>
-            <h2>Dial in your look and density</h2>
+            <h2>Dial in your look and tab sizing</h2>
             <p class="hint">
               Changes apply live across VBerry and save automatically — you can fine-tune every
               color and size later in Preferences.
@@ -346,8 +358,8 @@ onUnmounted(() => {
             type="button"
             role="radio"
             class="theme-card"
-            :class="{ selected: settings.theme === t.id }"
-            :aria-checked="settings.theme === t.id"
+            :class="{ selected: isQuickThemeSelected(t.id) }"
+            :aria-checked="isQuickThemeSelected(t.id)"
             @click="applyQuickSetting('theme', t.id, `${t.name} applied`)"
           >
             <div v-if="t.split && t.light && t.dark" class="swatch-split">
@@ -376,30 +388,26 @@ onUnmounted(() => {
         <div class="prefs-strip">
           <div class="pref-card">
             <div>
-              <strong>Row density</strong>
-              <p>Comfortable gives breathing room; compact fits more tabs on screen.</p>
+              <strong>Tab height</strong>
+              <p>Dial in exact row height (20px–48px) for how many tabs fit on screen.</p>
             </div>
-            <div class="seg-group" role="radiogroup" aria-label="Row density">
-              <button
-                type="button"
-                role="radio"
-                class="seg-btn"
-                :class="{ active: settings.density === 'comfortable' }"
-                :aria-checked="settings.density === 'comfortable'"
-                @click="applyQuickSetting('density', 'comfortable', 'Comfortable density')"
-              >
-                Comfortable
-              </button>
-              <button
-                type="button"
-                role="radio"
-                class="seg-btn"
-                :class="{ active: settings.density === 'compact' }"
-                :aria-checked="settings.density === 'compact'"
-                @click="applyQuickSetting('density', 'compact', 'Compact density')"
-              >
-                Compact
-              </button>
+            <div class="range-wrap">
+              <input
+                type="range"
+                aria-label="Tab height"
+                min="20"
+                max="48"
+                step="1"
+                :value="settings.tabHeight"
+                @input="
+                  applyQuickSetting(
+                    'tabHeight',
+                    Number(($event.target as HTMLInputElement).value),
+                    'Tab height saved'
+                  )
+                "
+              />
+              <span class="range-val">{{ settings.tabHeight }}px</span>
             </div>
           </div>
 
@@ -556,20 +564,19 @@ onUnmounted(() => {
   color: var(--text);
 }
 
-/* Sticky Header Bar */
+/* Sticky Flat Vivaldi Header Bar */
 .journey-bar {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
 }
 
 .journey-inner {
-  max-width: 1000px;
+  max-width: 980px;
   margin: 0 auto;
-  padding: 11px 24px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -580,13 +587,13 @@ onUnmounted(() => {
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
 }
 
 .logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
   display: block;
 }
 
@@ -606,43 +613,40 @@ onUnmounted(() => {
 .step-nav {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--bg-subtle);
+  gap: 3px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--bg);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
 }
 
 .step-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap);
+    color var(--dur-instant) var(--ease-snap);
 }
 
 .step-pill:hover {
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
-  border-color: var(--border);
+  background: var(--bg-hover);
   color: var(--text);
 }
 
 .step-pill.active {
   background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
-  color: var(--accent);
-  box-shadow: var(--raise-shadow);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .step-pill.active .step-num {
@@ -686,22 +690,18 @@ onUnmounted(() => {
   gap: 40px;
 }
 
-/* Step 1 Hero & Shortcuts Card */
+/* Step 1 Hero & Shortcuts Section (flat, zero nested cards) */
 .hero-card {
   scroll-margin-top: 84px;
-  padding: 26px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
+  padding: 6px 0 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .hero-top {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
@@ -790,36 +790,33 @@ onUnmounted(() => {
 .theme-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 10px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 9px;
+  border-radius: var(--r-md);
   border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--raise-shadow);
   cursor: pointer;
   text-align: left;
   transition:
     border-color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+    background-color var(--dur-instant) var(--ease-snap);
 }
 
 .theme-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--raise-shadow-hover);
-  transform: translateY(-1.5px);
+  background: var(--bg-hover);
 }
 
 .theme-card.selected {
-  padding: 9px;
+  padding: 8px;
   border: 2px solid var(--accent);
-  box-shadow: var(--raise-shadow-hover);
+  background: var(--surface);
 }
 
 .swatch-split,
 .swatch-single {
-  height: 44px;
-  border-radius: 8px;
+  height: 42px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border);
   overflow: hidden;
   display: flex;
@@ -877,11 +874,10 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 16px;
-  border-radius: 12px;
+  padding: 13px 15px;
+  border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--raise-shadow);
 }
 
 .check-card {
@@ -900,10 +896,9 @@ onUnmounted(() => {
 }
 
 .keys-panel {
-  border-radius: 12px;
-  background: var(--bg-subtle);
+  border-radius: var(--r-md);
+  background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
   padding: 4px 16px;
 }
 
@@ -912,7 +907,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 0;
+  padding: 11px 0;
   border-top: 1px solid var(--border);
 }
 
@@ -926,17 +921,16 @@ onUnmounted(() => {
 }
 
 .key-note {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
   margin-top: 2px;
 }
 
 .kbd {
-  padding: 4px 11px;
+  padding: 3px 9px;
   border: 1px solid var(--border-strong);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface);
-  box-shadow: var(--kbd-shadow);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -945,9 +939,8 @@ onUnmounted(() => {
 
 .kbd.unset {
   color: var(--text-muted);
-  border-style: dashed;
-  background: var(--bg);
-  box-shadow: var(--well-shadow);
+  border-color: var(--border);
+  background: transparent;
   font-weight: 500;
 }
 
@@ -987,11 +980,10 @@ onUnmounted(() => {
 }
 
 .info-card {
-  padding: 18px 20px;
-  border-radius: 13px;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--raise-shadow);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1065,57 +1057,47 @@ onUnmounted(() => {
   color: var(--text);
 }
 
-/* Shared Tactile Buttons & Segmented Rockers */
-.seg-group {
+/* Shared Flat Vivaldi Buttons & Range Readouts */
+.range-wrap {
   display: inline-flex;
-  padding: 2.5px;
-  border-radius: 8px;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.range-wrap input[type='range'] {
+  width: 112px;
+}
+
+.range-val {
+  min-width: 42px;
+  padding: 3px 6px;
+  border-radius: var(--r-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
-  gap: 2px;
-}
-
-.seg-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  padding: 4px 10px;
-  border-radius: 6px;
+  text-align: center;
+  font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-instant) var(--ease-snap),
-    color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap);
-}
-
-.seg-btn.active {
-  background: var(--surface);
-  border-color: var(--border-strong);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
+  font-variant-numeric: tabular-nums;
 }
 
 .btn-primary,
 .btn-secondary {
-  padding: 8px 15px;
-  border-radius: 8px;
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border-strong);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    background-color var(--dur-instant) var(--ease-snap),
-    box-shadow var(--dur-instant) var(--ease-snap),
-    transform var(--dur-instant) var(--ease-snap);
+  transition: background-color var(--dur-instant) var(--ease-snap);
 }
 
 .btn-primary.small,
 .btn-secondary.small {
-  padding: 6px 12px;
+  padding: 5.5px 11px;
   font-size: 12px;
 }
 
@@ -1123,37 +1105,23 @@ onUnmounted(() => {
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
-  box-shadow: var(--accent-key-shadow);
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
 }
 
-.btn-primary:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
-}
-
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--raise-shadow);
 }
 
 .btn-secondary:hover {
   background: var(--bg-hover);
-  box-shadow: var(--raise-shadow-hover);
-}
-
-.btn-secondary:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
 }
 
 .step-pill:focus-visible,
 .theme-card:focus-visible,
-.seg-btn:focus-visible,
 .btn-primary:focus-visible,
 .btn-secondary:focus-visible,
 .more-keys-btn:focus-visible,

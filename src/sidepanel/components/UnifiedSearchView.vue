@@ -381,8 +381,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px 5px;
-  font-size: 11.5px;
+  padding: 7px 10px 3px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -394,15 +394,9 @@ onUnmounted(() => {
 }
 
 .section-count {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 0 6px;
-  height: 17px;
-  line-height: 17px;
-  border-radius: 99px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
   color: var(--text-muted);
 }
 
@@ -410,51 +404,49 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   height: var(--tab-h);
-  padding: 0 9px;
-  margin: 1.5px 7px;
+  padding: 0 7px;
+  margin: 0.5px 5px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
 }
 
 .row:hover {
-  background: color-mix(in srgb, var(--surface) 66%, var(--bg-hover));
-  border-color: var(--border);
+  background: var(--bg-hover);
 }
 
+/* Quiet indicator for current browser tab so it never competes with keyboard focus */
 .row.active {
-  background: color-mix(in srgb, var(--bg-active) 55%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 44%, var(--border-strong));
-  box-shadow: var(--raise-shadow);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 
-.row.discarded .title,
+.row.discarded:not(.search-focus) .title {
+  color: var(--text-muted);
+}
+
 .row.discarded .fav {
-  opacity: 0.56;
+  opacity: 0.48;
 }
 
-.row.discarded .title {
-  font-style: italic;
-}
-
+/* Unambiguous single-row Vivaldi F2 keyboard selection */
 .row.search-focus {
   border-color: var(--accent);
-  box-shadow: var(--raise-shadow);
-  background: color-mix(in srgb, var(--bg-active) 72%, var(--surface));
+  background: var(--bg-active);
 }
 
 .row.active.search-focus {
-  background: color-mix(in srgb, var(--bg-active) 84%, var(--surface));
+  border-color: var(--accent);
+  background: var(--bg-selected);
 }
 
 .fav {
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 3.5px;
+  border-radius: var(--r-xs);
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -472,11 +464,12 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;
 }
 
 .row.active .title,
 .row.search-focus .title {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .host {
@@ -497,12 +490,10 @@ onUnmounted(() => {
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 500;
-  padding: 0 7px 0 5px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--chip-color) 50%, var(--border));
-  background: var(--surface);
-  box-shadow: var(--raise-shadow);
+  padding: 0 6px;
+  height: 19px;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--chip-color) 14%, var(--bg-subtle));
   color: var(--text);
   max-width: 110px;
   overflow: hidden;
@@ -511,9 +502,9 @@ onUnmounted(() => {
 }
 
 .chip-bar {
-  width: 3px;
-  height: 10px;
-  border-radius: 99px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--chip-color);
   flex-shrink: 0;
 }
@@ -528,12 +519,11 @@ onUnmounted(() => {
 .action-kbd {
   display: inline-flex;
   align-items: center;
-  height: 19px;
+  height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  border-radius: var(--r-xs);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
   background: var(--surface);
-  box-shadow: var(--kbd-shadow);
   color: var(--accent);
   font-size: 10px;
   font-weight: 600;
@@ -545,11 +535,10 @@ onUnmounted(() => {
 }
 
 .empty-well {
-  padding: 26px 18px;
-  border-radius: 12px;
-  border: 1.5px dashed var(--border-strong);
-  background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
-  box-shadow: var(--well-shadow);
+  padding: 22px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   text-align: center;
   color: var(--text-muted);
 }

@@ -156,12 +156,12 @@ export const THEME_PRESETS: Record<PresetThemeId, ThemePalette> = {
     scheme: 'dark',
     bg: '#2e2f37',
     surface: '#383942',
-    bgSubtle: '#1d1e21',
-    bgHover: '#41434e',
+    bgSubtle: '#23242a',
+    bgHover: '#3d3f4a',
     border: '#434552',
     borderStrong: '#585b6b',
-    text: '#d3d9e3',
-    textMuted: '#9aa2b1',
+    text: '#f1f3f8',
+    textMuted: '#a6aebc',
     defaultAccent: '#7aa0ff',
     vivaldiSlug: 'vberry-vivaldi-dark',
     vivaldiUuid: '7b5c1411-6a42-4f3a-9c11-101a0b2c3d11',
@@ -506,8 +506,8 @@ export function computeAccentTokens(
   const accentText =
     contrastRatio(lum, DARK_INK_LUM) >= contrastRatio(lum, 1) ? DARK_INK_HEX : '#ffffff'
 
-  const bgActive = mixRgb(bgRgb, accentRgb, isDark ? 0.16 : 0.1)
-  const bgSelected = mixRgb(bgRgb, accentRgb, isDark ? 0.21 : 0.14)
+  const bgActive = mixRgb(bgRgb, accentRgb, isDark ? 0.22 : 0.12)
+  const bgSelected = mixRgb(bgRgb, accentRgb, isDark ? 0.28 : 0.17)
 
   return {
     accent: hex,

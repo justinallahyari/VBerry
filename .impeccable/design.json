@@ -1,0 +1,720 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T07:03:00Z",
+  "title": "Design System: VBerry",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Vivaldi Crimson",
+        "canonical": "#dc3232",
+        "tonalRamp": [
+          "oklch(22% 0.08 26)",
+          "oklch(32% 0.13 26)",
+          "oklch(42% 0.17 26)",
+          "oklch(52% 0.20 26)",
+          "oklch(57% 0.21 26)",
+          "oklch(68% 0.17 26)",
+          "oklch(82% 0.09 26)",
+          "oklch(94% 0.03 26)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Deep Crimson",
+        "canonical": "#be2626",
+        "tonalRamp": [
+          "oklch(20% 0.08 26)",
+          "oklch(30% 0.12 26)",
+          "oklch(40% 0.16 26)",
+          "oklch(49% 0.19 26)",
+          "oklch(55% 0.19 26)",
+          "oklch(67% 0.15 26)",
+          "oklch(81% 0.08 26)",
+          "oklch(94% 0.02 26)"
+        ]
+      },
+      "primary-ink": {
+        "role": "neutral",
+        "displayName": "Crisp White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(16% 0.002 260)",
+          "oklch(28% 0.002 260)",
+          "oklch(42% 0.002 260)",
+          "oklch(56% 0.002 260)",
+          "oklch(70% 0.002 260)",
+          "oklch(82% 0.002 260)",
+          "oklch(92% 0.001 260)",
+          "oklch(99% 0.000 260)"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Vivaldi Periwinkle",
+        "canonical": "#7aa0ff",
+        "tonalRamp": [
+          "oklch(22% 0.07 264)",
+          "oklch(34% 0.11 264)",
+          "oklch(46% 0.14 264)",
+          "oklch(58% 0.16 264)",
+          "oklch(70% 0.15 264)",
+          "oklch(78% 0.12 264)",
+          "oklch(87% 0.07 264)",
+          "oklch(95% 0.02 264)"
+        ]
+      },
+      "primary-dark-hover": {
+        "role": "primary",
+        "displayName": "Bright Periwinkle",
+        "canonical": "#94b3ff",
+        "tonalRamp": [
+          "oklch(24% 0.06 264)",
+          "oklch(36% 0.10 264)",
+          "oklch(48% 0.13 264)",
+          "oklch(62% 0.14 264)",
+          "oklch(74% 0.13 264)",
+          "oklch(82% 0.10 264)",
+          "oklch(90% 0.05 264)",
+          "oklch(96% 0.02 264)"
+        ]
+      },
+      "primary-dark-ink": {
+        "role": "neutral",
+        "displayName": "Obsidian Ink",
+        "canonical": "#14161d",
+        "tonalRamp": [
+          "oklch(16% 0.015 265)",
+          "oklch(24% 0.016 265)",
+          "oklch(34% 0.015 265)",
+          "oklch(46% 0.014 265)",
+          "oklch(60% 0.012 265)",
+          "oklch(74% 0.010 265)",
+          "oklch(86% 0.007 265)",
+          "oklch(95% 0.004 265)"
+        ]
+      },
+      "danger-light": {
+        "role": "semantic",
+        "displayName": "Signal Danger (Light)",
+        "canonical": "#c42b2b",
+        "tonalRamp": [
+          "oklch(20% 0.07 26)",
+          "oklch(31% 0.12 26)",
+          "oklch(42% 0.16 26)",
+          "oklch(51% 0.19 26)",
+          "oklch(60% 0.18 26)",
+          "oklch(72% 0.14 26)",
+          "oklch(84% 0.07 26)",
+          "oklch(95% 0.02 26)"
+        ]
+      },
+      "danger-dark": {
+        "role": "semantic",
+        "displayName": "Signal Danger (Dark)",
+        "canonical": "#f57c7c",
+        "tonalRamp": [
+          "oklch(22% 0.06 22)",
+          "oklch(34% 0.10 22)",
+          "oklch(46% 0.14 22)",
+          "oklch(58% 0.16 22)",
+          "oklch(70% 0.15 22)",
+          "oklch(78% 0.12 22)",
+          "oklch(88% 0.06 22)",
+          "oklch(95% 0.02 22)"
+        ]
+      },
+      "success-light": {
+        "role": "semantic",
+        "displayName": "Confirm Emerald (Light)",
+        "canonical": "#168058",
+        "tonalRamp": [
+          "oklch(20% 0.05 162)",
+          "oklch(30% 0.08 162)",
+          "oklch(42% 0.11 162)",
+          "oklch(52% 0.12 162)",
+          "oklch(62% 0.12 162)",
+          "oklch(74% 0.10 162)",
+          "oklch(86% 0.06 162)",
+          "oklch(95% 0.02 162)"
+        ]
+      },
+      "success-dark": {
+        "role": "semantic",
+        "displayName": "Confirm Emerald (Dark)",
+        "canonical": "#45ca98",
+        "tonalRamp": [
+          "oklch(20% 0.05 162)",
+          "oklch(32% 0.08 162)",
+          "oklch(46% 0.11 162)",
+          "oklch(60% 0.13 162)",
+          "oklch(73% 0.13 162)",
+          "oklch(82% 0.10 162)",
+          "oklch(90% 0.05 162)",
+          "oklch(96% 0.02 162)"
+        ]
+      },
+      "amber-light": {
+        "role": "semantic",
+        "displayName": "Guide Amber (Light)",
+        "canonical": "#b86a0f",
+        "tonalRamp": [
+          "oklch(22% 0.05 64)",
+          "oklch(34% 0.09 64)",
+          "oklch(46% 0.12 64)",
+          "oklch(58% 0.14 64)",
+          "oklch(68% 0.14 64)",
+          "oklch(78% 0.12 64)",
+          "oklch(88% 0.07 64)",
+          "oklch(95% 0.02 64)"
+        ]
+      },
+      "amber-dark": {
+        "role": "semantic",
+        "displayName": "Guide Amber (Dark)",
+        "canonical": "#f0b357",
+        "tonalRamp": [
+          "oklch(24% 0.05 74)",
+          "oklch(36% 0.08 74)",
+          "oklch(50% 0.11 74)",
+          "oklch(64% 0.13 74)",
+          "oklch(76% 0.13 74)",
+          "oklch(84% 0.10 74)",
+          "oklch(91% 0.05 74)",
+          "oklch(96% 0.02 74)"
+        ]
+      },
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Light Canvas",
+        "canonical": "#f5f5f5",
+        "tonalRamp": [
+          "oklch(18% 0.004 265)",
+          "oklch(30% 0.005 265)",
+          "oklch(44% 0.005 265)",
+          "oklch(58% 0.005 265)",
+          "oklch(72% 0.004 265)",
+          "oklch(84% 0.004 265)",
+          "oklch(93% 0.003 265)",
+          "oklch(97% 0.002 265)"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Pure Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(18% 0.002 265)",
+          "oklch(30% 0.002 265)",
+          "oklch(44% 0.002 265)",
+          "oklch(58% 0.002 265)",
+          "oklch(72% 0.002 265)",
+          "oklch(85% 0.001 265)",
+          "oklch(94% 0.001 265)",
+          "oklch(100% 0.000 265)"
+        ]
+      },
+      "rail-light": {
+        "role": "neutral",
+        "displayName": "Recessed Rail",
+        "canonical": "#ebebee",
+        "tonalRamp": [
+          "oklch(18% 0.006 270)",
+          "oklch(30% 0.007 270)",
+          "oklch(44% 0.007 270)",
+          "oklch(58% 0.007 270)",
+          "oklch(72% 0.006 270)",
+          "oklch(84% 0.006 270)",
+          "oklch(94% 0.005 270)",
+          "oklch(97% 0.003 270)"
+        ]
+      },
+      "hover-light": {
+        "role": "neutral",
+        "displayName": "Interactive Hover (Light)",
+        "canonical": "#e4e6eb",
+        "tonalRamp": [
+          "oklch(18% 0.008 264)",
+          "oklch(30% 0.009 264)",
+          "oklch(44% 0.009 264)",
+          "oklch(58% 0.009 264)",
+          "oklch(72% 0.008 264)",
+          "oklch(84% 0.008 264)",
+          "oklch(92% 0.006 264)",
+          "oklch(96% 0.003 264)"
+        ]
+      },
+      "active-light": {
+        "role": "neutral",
+        "displayName": "Active Tint (Light)",
+        "canonical": "#f7e4e4",
+        "tonalRamp": [
+          "oklch(20% 0.025 22)",
+          "oklch(32% 0.032 22)",
+          "oklch(46% 0.036 22)",
+          "oklch(60% 0.036 22)",
+          "oklch(74% 0.032 22)",
+          "oklch(84% 0.026 22)",
+          "oklch(93% 0.020 22)",
+          "oklch(97% 0.010 22)"
+        ]
+      },
+      "selected-light": {
+        "role": "neutral",
+        "displayName": "Selected Tint (Light)",
+        "canonical": "#f2dada",
+        "tonalRamp": [
+          "oklch(20% 0.032 22)",
+          "oklch(32% 0.040 22)",
+          "oklch(46% 0.044 22)",
+          "oklch(60% 0.044 22)",
+          "oklch(74% 0.038 22)",
+          "oklch(84% 0.032 22)",
+          "oklch(90% 0.025 22)",
+          "oklch(96% 0.012 22)"
+        ]
+      },
+      "border-light": {
+        "role": "neutral",
+        "displayName": "Hairline Seam (Light)",
+        "canonical": "#d9dbe0",
+        "tonalRamp": [
+          "oklch(18% 0.008 264)",
+          "oklch(30% 0.009 264)",
+          "oklch(44% 0.009 264)",
+          "oklch(58% 0.009 264)",
+          "oklch(72% 0.008 264)",
+          "oklch(82% 0.007 264)",
+          "oklch(89% 0.006 264)",
+          "oklch(96% 0.003 264)"
+        ]
+      },
+      "border-strong-light": {
+        "role": "neutral",
+        "displayName": "Strong Seam (Light)",
+        "canonical": "#bfc3cc",
+        "tonalRamp": [
+          "oklch(18% 0.010 264)",
+          "oklch(30% 0.012 264)",
+          "oklch(44% 0.012 264)",
+          "oklch(58% 0.012 264)",
+          "oklch(72% 0.012 264)",
+          "oklch(81% 0.011 264)",
+          "oklch(89% 0.008 264)",
+          "oklch(96% 0.004 264)"
+        ]
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Primary Ink (Light)",
+        "canonical": "#1c1d21",
+        "tonalRamp": [
+          "oklch(16% 0.008 270)",
+          "oklch(23% 0.008 270)",
+          "oklch(34% 0.008 270)",
+          "oklch(48% 0.007 270)",
+          "oklch(62% 0.006 270)",
+          "oklch(76% 0.005 270)",
+          "oklch(88% 0.004 270)",
+          "oklch(96% 0.002 270)"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (Light)",
+        "canonical": "#555963",
+        "tonalRamp": [
+          "oklch(18% 0.012 268)",
+          "oklch(28% 0.014 268)",
+          "oklch(40% 0.015 268)",
+          "oklch(47% 0.015 268)",
+          "oklch(60% 0.014 268)",
+          "oklch(74% 0.011 268)",
+          "oklch(86% 0.007 268)",
+          "oklch(95% 0.003 268)"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Charcoal Canvas",
+        "canonical": "#2e2f37",
+        "tonalRamp": [
+          "oklch(18% 0.012 274)",
+          "oklch(25% 0.013 274)",
+          "oklch(31% 0.014 274)",
+          "oklch(42% 0.014 274)",
+          "oklch(56% 0.012 274)",
+          "oklch(70% 0.010 274)",
+          "oklch(84% 0.007 274)",
+          "oklch(94% 0.004 274)"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Elevated Slate",
+        "canonical": "#383942",
+        "tonalRamp": [
+          "oklch(18% 0.012 274)",
+          "oklch(26% 0.014 274)",
+          "oklch(35% 0.014 274)",
+          "oklch(46% 0.014 274)",
+          "oklch(60% 0.012 274)",
+          "oklch(74% 0.010 274)",
+          "oklch(86% 0.006 274)",
+          "oklch(95% 0.003 274)"
+        ]
+      },
+      "rail-dark": {
+        "role": "neutral",
+        "displayName": "Deep Rail",
+        "canonical": "#23242a",
+        "tonalRamp": [
+          "oklch(16% 0.010 274)",
+          "oklch(22% 0.011 274)",
+          "oklch(26% 0.012 274)",
+          "oklch(38% 0.012 274)",
+          "oklch(52% 0.011 274)",
+          "oklch(68% 0.009 274)",
+          "oklch(82% 0.006 274)",
+          "oklch(94% 0.003 274)"
+        ]
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "Slate Hover (Dark)",
+        "canonical": "#3d3f4a",
+        "tonalRamp": [
+          "oklch(18% 0.014 272)",
+          "oklch(28% 0.016 272)",
+          "oklch(37% 0.016 272)",
+          "oklch(48% 0.016 272)",
+          "oklch(62% 0.014 272)",
+          "oklch(75% 0.011 272)",
+          "oklch(87% 0.007 272)",
+          "oklch(95% 0.003 272)"
+        ]
+      },
+      "active-dark": {
+        "role": "neutral",
+        "displayName": "Active Slate (Dark)",
+        "canonical": "#3e4559",
+        "tonalRamp": [
+          "oklch(18% 0.024 266)",
+          "oklch(28% 0.032 266)",
+          "oklch(39% 0.036 266)",
+          "oklch(50% 0.036 266)",
+          "oklch(64% 0.030 266)",
+          "oklch(76% 0.024 266)",
+          "oklch(87% 0.015 266)",
+          "oklch(95% 0.007 266)"
+        ]
+      },
+      "selected-dark": {
+        "role": "neutral",
+        "displayName": "Selected Slate (Dark)",
+        "canonical": "#414c66",
+        "tonalRamp": [
+          "oklch(18% 0.032 264)",
+          "oklch(29% 0.042 264)",
+          "oklch(41% 0.048 264)",
+          "oklch(52% 0.048 264)",
+          "oklch(65% 0.040 264)",
+          "oklch(77% 0.030 264)",
+          "oklch(88% 0.018 264)",
+          "oklch(95% 0.008 264)"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "Dark Seam",
+        "canonical": "#434552",
+        "tonalRamp": [
+          "oklch(18% 0.016 272)",
+          "oklch(28% 0.018 272)",
+          "oklch(39% 0.019 272)",
+          "oklch(50% 0.018 272)",
+          "oklch(64% 0.015 272)",
+          "oklch(76% 0.011 272)",
+          "oklch(87% 0.007 272)",
+          "oklch(95% 0.003 272)"
+        ]
+      },
+      "border-strong-dark": {
+        "role": "neutral",
+        "displayName": "Dark Strong Seam",
+        "canonical": "#585b6b",
+        "tonalRamp": [
+          "oklch(20% 0.018 272)",
+          "oklch(32% 0.020 272)",
+          "oklch(44% 0.022 272)",
+          "oklch(48% 0.022 272)",
+          "oklch(62% 0.019 272)",
+          "oklch(76% 0.014 272)",
+          "oklch(87% 0.009 272)",
+          "oklch(95% 0.004 272)"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Frost Ink (Dark)",
+        "canonical": "#eaedf3",
+        "tonalRamp": [
+          "oklch(18% 0.010 262)",
+          "oklch(30% 0.012 262)",
+          "oklch(44% 0.012 262)",
+          "oklch(58% 0.012 262)",
+          "oklch(72% 0.011 262)",
+          "oklch(84% 0.010 262)",
+          "oklch(94% 0.008 262)",
+          "oklch(98% 0.004 262)"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "neutral",
+        "displayName": "Cool Muted Ink (Dark)",
+        "canonical": "#a4acb9",
+        "tonalRamp": [
+          "oklch(18% 0.014 260)",
+          "oklch(30% 0.016 260)",
+          "oklch(44% 0.018 260)",
+          "oklch(58% 0.018 260)",
+          "oklch(74% 0.018 260)",
+          "oklch(83% 0.014 260)",
+          "oklch(91% 0.009 260)",
+          "oklch(96% 0.004 260)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Setup Guide hero heading (h1) with balanced wrapping."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Preferences and Setup Guide major section headings (h2, 19px–20px)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Modal dialog titles (14px), Setup Guide card headings (15px), and empty-state titles (13.5px)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base UI text (13px), single-line tab titles, setting labels, and body descriptions (58ch–64ch measure)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Subordinate tab hostnames (11px), workspace and match counts, folded branch badges, and dock micro-labels (10px)."
+      },
+      "mono": {
+        "displayName": "Monospace",
+        "purpose": "Keyboard shortcut caps, range slider readouts, numeric inputs, and inline code snippets with tabular numerals."
+      }
+    },
+    "shadows": [
+      {
+        "name": "well-focus",
+        "value": "0 0 0 2px var(--accent-soft)",
+        "purpose": "Focused text, search, and select input ring alongside a 1px accent border."
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px rgba(16, 20, 28, 0.06)",
+        "purpose": "Minimal light-mode separation token (dark: 0 1px 2px rgba(0, 0, 0, 0.28))."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 12px rgba(16, 20, 28, 0.09)",
+        "purpose": "Mid-level popover elevation token (dark: 0 6px 16px rgba(0, 0, 0, 0.36))."
+      },
+      {
+        "name": "shadow",
+        "value": "0 8px 24px rgba(16, 20, 28, 0.14), 0 1px 3px rgba(16, 20, 28, 0.08)",
+        "purpose": "Transient floating overlays only: context menus and modal dialogs (dark: 0 12px 28px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.3))."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-snap",
+        "value": "cubic-bezier(0.2, 0.9, 0.3, 1)",
+        "purpose": "Crisp native snap curve for hover fills, fold chevrons, switches, and focus states."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Decelerating entrance curve for context menus, modals, and slide-down disclosures."
+      },
+      {
+        "name": "dur-instant",
+        "value": "75ms",
+        "purpose": "Immediate row hover, button color step, and drag-grip reveal."
+      },
+      {
+        "name": "dur-fast",
+        "value": "120ms",
+        "purpose": "Switch slide, chevron rotation, focus ring transition, and menu entrance."
+      },
+      {
+        "name": "dur-mid",
+        "value": "170ms",
+        "purpose": "Completion check pop and secondary state transitions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "80ms color/background/border/opacity fade",
+        "purpose": "Under prefers-reduced-motion: reduce, disables keyframe animations and compresses transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "group-rail-swatch", "value": "44px" },
+      { "name": "group-rail-compact", "value": "64px" },
+      { "name": "shell-narrow", "value": "239px" },
+      { "name": "shell-dock-labels", "value": "310px" },
+      { "name": "shell-wide", "value": "380px" },
+      { "name": "tree-wide", "value": "420px" },
+      { "name": "welcome-xs", "value": "440px" },
+      { "name": "options-mobile", "value": "540px" },
+      { "name": "welcome-tablet", "value": "760px" },
+      { "name": "options-tablet", "value": "860px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Flat accent action button with contrast-computed ink for primary confirmations and CTAs.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Configure shortcuts</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; padding: 6.5px 13px; border-radius: var(--r-sm, 4px); border: 1px solid transparent; background: var(--accent, #dc3232); color: var(--accent-text, #ffffff); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-btn-primary:hover { background: var(--accent-hover, #be2626); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Flat neutral surface button with 1px strong seam border for secondary actions.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Import from Sidebery</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; padding: 6.5px 13px; border-radius: var(--r-sm, 4px); border: 1px solid var(--border-strong, #bfc3cc); background: var(--surface, #ffffff); color: var(--text, #1c1d21); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-btn-secondary:hover { background: var(--bg-hover, #e4e6eb); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: 2px; }"
+    },
+    {
+      "name": "Flat Search Input",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Recessed sidebar and Quick Search filter input with leading 1.6px stroke icon and match counter pill.",
+      "html": "<div class=\"ds-search-field\"><svg class=\"ds-search-glyph\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"m10.5 10.5 3.2 3.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/></svg><input class=\"ds-search-input\" type=\"search\" placeholder=\"Filter all tabs…\" value=\"vivaldi\" /><span class=\"ds-match-pill\">14</span></div>",
+      "css": ".ds-search-field { position: relative; display: flex; align-items: center; width: 280px; } .ds-search-glyph { position: absolute; left: 9px; width: 13.5px; height: 13.5px; color: var(--text-muted, #555963); pointer-events: none; transition: color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-search-field:focus-within .ds-search-glyph { color: var(--accent, #dc3232); } .ds-search-input { width: 100%; height: 30px; padding: 0 38px 0 29px; border: 1px solid var(--border, #d9dbe0); border-radius: var(--r-sm, 4px); background: var(--bg-subtle, #ebebee); color: var(--text, #1c1d21); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 12.5px; outline: none; transition: border-color var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), background-color var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), box-shadow var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-search-input::placeholder { color: var(--text-muted, #555963); } .ds-search-input:focus { border-color: var(--accent, #dc3232); background: var(--surface, #ffffff); box-shadow: var(--well-focus, 0 0 0 2px rgba(220, 50, 50, 0.12)); } .ds-match-pill { position: absolute; right: 7px; padding: 1px 5px; border-radius: var(--r-xs, 3px); background: var(--accent-soft, rgba(220, 50, 50, 0.12)); color: var(--accent, #dc3232); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Workspace Group Tab",
+      "kind": "chip",
+      "refersTo": "workspace-tab",
+      "description": "Flat Vivaldi workspace switcher tab with a 3px color swatch bar and tabular tab count.",
+      "html": "<div class=\"ds-workspace-bar\"><button type=\"button\" class=\"ds-panel-pill ds-active\"><span class=\"ds-pill-swatch\" style=\"background:#2563eb\"></span><span>Research</span><span class=\"ds-pill-count\">12</span></button><button type=\"button\" class=\"ds-panel-pill\"><span class=\"ds-pill-swatch\" style=\"background:#16803c\"></span><span>Docs</span><span class=\"ds-pill-count\">4</span></button></div>",
+      "css": ".ds-workspace-bar { display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px; background: var(--bg-subtle, #ebebee); border-bottom: 1px solid var(--border, #d9dbe0); border-radius: var(--r-sm, 4px); } .ds-panel-pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px 0 6px; border: 1px solid transparent; border-radius: var(--r-sm, 4px); background: transparent; color: var(--text-muted, #555963); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-panel-pill:hover { background: var(--bg-hover, #e4e6eb); color: var(--text, #1c1d21); } .ds-panel-pill.ds-active { background: var(--surface, #ffffff); border-color: var(--border, #d9dbe0); color: var(--text, #1c1d21); font-weight: 600; } .ds-panel-pill:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: -2px; } .ds-pill-swatch { width: 3px; height: 11px; border-radius: 2px; flex-shrink: 0; } .ds-panel-pill.ds-active .ds-pill-swatch { height: 13px; } .ds-pill-count { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-muted, #555963); }"
+    },
+    {
+      "name": "Vertical Tab Tree Row",
+      "kind": "custom",
+      "refersTo": "tab-row",
+      "description": "Signature nested tab row stacking full title above quiet hostname, with hairline guide, chevron, and progressive-disclosure close control.",
+      "html": "<div class=\"ds-tree\"><div class=\"ds-tab-row ds-active\"><button type=\"button\" class=\"ds-fold-btn\" aria-label=\"Fold branch\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 6l4 4 4-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><span class=\"ds-fav\" aria-hidden=\"true\">V</span><div class=\"ds-tab-text\"><span class=\"ds-tab-title\">Vivaldi Window Panel Architecture</span><span class=\"ds-tab-host\">vivaldi.com</span></div><button type=\"button\" class=\"ds-close-btn\" aria-label=\"Close tab\"><svg viewBox=\"0 0 16 16\"><path d=\"M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg></button></div><div class=\"ds-tab-row ds-child\"><span class=\"ds-tree-corner\" aria-hidden=\"true\"></span><span class=\"ds-fav ds-muted\" aria-hidden=\"true\">G</span><div class=\"ds-tab-text\"><span class=\"ds-tab-title ds-discarded\">Manifest V3 Side Panel API Reference</span><span class=\"ds-tab-host\">developer.chrome.com</span></div><button type=\"button\" class=\"ds-close-btn\" aria-label=\"Close tab\"><svg viewBox=\"0 0 16 16\"><path d=\"M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg></button></div></div>",
+      "css": ".ds-tree { width: 292px; padding: 4px 0; background: var(--bg, #f5f5f5); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 13px; } .ds-tab-row { position: relative; display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 6px 0 8px; margin: 1px 6px; border: 1px solid transparent; border-radius: var(--r-sm, 4px); color: var(--text, #1c1d21); cursor: pointer; transition: background-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), border-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-tab-row.ds-child { padding-left: 23px; } .ds-tab-row:hover { background: var(--bg-hover, #e4e6eb); } .ds-tab-row.ds-active { background: var(--bg-active, #f7e4e4); border-color: color-mix(in srgb, var(--accent, #dc3232) 36%, transparent); } .ds-tree-corner { position: absolute; left: 15px; top: -1px; bottom: 50%; width: 7px; border-left: 1px solid color-mix(in srgb, var(--border-strong, #bfc3cc) 78%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border-strong, #bfc3cc) 78%, transparent); border-bottom-left-radius: 3px; pointer-events: none; } .ds-fold-btn { width: 14px; height: 16px; padding: 0; border: none; background: transparent; color: var(--text-muted, #555963); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-xs, 3px); cursor: pointer; flex-shrink: 0; } .ds-fold-btn svg { width: 11px; height: 11px; } .ds-fav { width: 16px; height: 16px; border-radius: var(--r-xs, 3px); background: var(--surface, #ffffff); border: 1px solid var(--border, #d9dbe0); color: var(--accent, #dc3232); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; } .ds-fav.ds-muted { opacity: 0.48; color: var(--text-muted, #555963); } .ds-tab-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; } .ds-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.32; } .ds-tab-row.ds-active .ds-tab-title { font-weight: 600; } .ds-tab-title.ds-discarded { color: var(--text-muted, #555963); } .ds-tab-host { font-size: 11px; line-height: 1.4; color: var(--text-muted, #555963); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-close-btn { display: none; width: 22px; height: 22px; padding: 0; border: none; border-radius: var(--r-sm, 4px); background: transparent; color: var(--text-muted, #555963); align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; } .ds-close-btn svg { width: 12px; height: 12px; } .ds-tab-row:hover .ds-close-btn, .ds-tab-row.ds-active .ds-close-btn { display: inline-flex; } .ds-close-btn:hover { background: var(--danger-soft, rgba(196, 43, 43, 0.11)); color: var(--danger, #c42b2b); }"
+    },
+    {
+      "name": "Quick Search Result Row",
+      "kind": "custom",
+      "refersTo": "search-row-focus",
+      "description": "Unambiguous keyboard-focused Vivaldi F2 search result row with group chip and Switch ↵ action keycap.",
+      "html": "<div class=\"ds-search-row ds-focus\"><span class=\"ds-sr-fav\" aria-hidden=\"true\">G</span><span class=\"ds-sr-title\">justinallahyari/VBerry</span><span class=\"ds-sr-host\">github.com</span><span class=\"ds-group-chip\"><span class=\"ds-chip-dot\"></span>Work</span><kbd class=\"ds-action-kbd\">Switch ↵</kbd></div>",
+      "css": ".ds-search-row { display: flex; align-items: center; gap: 8px; width: 380px; height: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-sm, 4px); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); font-size: 13px; color: var(--text, #1c1d21); cursor: pointer; transition: background-color 100ms ease, border-color 100ms ease; } .ds-search-row:hover { background: var(--bg-hover, #e4e6eb); } .ds-search-row.ds-focus { background: var(--bg-active, #f7e4e4); border-color: var(--accent, #dc3232); } .ds-sr-fav { width: 16px; height: 16px; border-radius: var(--r-xs, 3px); background: var(--surface, #ffffff); border: 1px solid var(--border, #d9dbe0); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; } .ds-sr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .ds-sr-host { font-size: 11px; color: var(--text-muted, #555963); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-group-chip { display: inline-flex; align-items: center; gap: 5px; height: 19px; padding: 0 6px; border-radius: var(--r-xs, 3px); background: color-mix(in srgb, #2563eb 14%, var(--bg-subtle, #ebebee)); font-size: 11px; font-weight: 500; flex-shrink: 0; } .ds-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #2563eb; } .ds-action-kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-xs, 3px); border: 1px solid color-mix(in srgb, var(--accent, #dc3232) 45%, var(--border, #d9dbe0)); background: var(--surface, #ffffff); color: var(--accent, #dc3232); font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 10px; font-weight: 600; flex-shrink: 0; }"
+    },
+    {
+      "name": "Bottom Panel Switch Dock",
+      "kind": "nav",
+      "refersTo": "dock-button",
+      "description": "Anchored Vivaldi-style lens switcher with 1.5px stroke icons, active surface promotion, and separated utility control.",
+      "html": "<nav class=\"ds-tool-dock\" aria-label=\"Panel views\"><div class=\"ds-dock-lenses\"><button type=\"button\" class=\"ds-dock-btn ds-active\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"m10.5 10.5 3 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><span>Search</span></button><button type=\"button\" class=\"ds-dock-btn\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 2.5h8v11l-4-2.6-4 2.6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg><span>Saved</span></button><button type=\"button\" class=\"ds-dock-btn\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 5v3.2l2.2 1.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><span>History</span></button></div><div class=\"ds-dock-utilities\"><button type=\"button\" class=\"ds-dock-btn ds-util\" aria-label=\"Settings\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"2.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg></button></div></nav>",
+      "css": ".ds-tool-dock { display: flex; align-items: stretch; justify-content: space-between; gap: 3px; width: 312px; height: 42px; padding: 3px 5px; border-top: 1px solid var(--border, #d9dbe0); background: var(--bg-subtle, #ebebee); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); } .ds-dock-lenses, .ds-dock-utilities { display: flex; align-items: stretch; gap: 2px; } .ds-dock-lenses { flex: 1; } .ds-dock-utilities { padding-left: 4px; border-left: 1px solid var(--border, #d9dbe0); } .ds-dock-btn { flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 2px 4px; border: 1px solid transparent; border-radius: var(--r-sm, 4px); background: transparent; color: var(--text-muted, #555963); font-size: 10px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), color var(--dur-instant, 75ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-dock-btn svg { width: 16px; height: 16px; } .ds-dock-btn:hover { background: var(--bg-hover, #e4e6eb); color: var(--text, #1c1d21); } .ds-dock-btn.ds-active { background: var(--surface, #ffffff); border-color: var(--border, #d9dbe0); color: var(--accent, #dc3232); font-weight: 600; } .ds-dock-btn.ds-util { flex: 0 0 auto; padding: 2px 7px; } .ds-dock-btn:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: -2px; }"
+    },
+    {
+      "name": "Segmented Control & Toggle Switch",
+      "kind": "custom",
+      "refersTo": "segmented-control-item-active",
+      "description": "Flat Vivaldi density segmented selector and 36px pill toggle switch used in Preferences and Setup Guide.",
+      "html": "<div class=\"ds-controls-pair\"><div class=\"ds-seg-group\" role=\"radiogroup\" aria-label=\"Row density\"><button type=\"button\" class=\"ds-seg-btn ds-active\">Comfortable</button><button type=\"button\" class=\"ds-seg-btn\">Compact</button></div><input type=\"checkbox\" class=\"ds-switch\" checked aria-label=\"Nest child tabs\" /></div>",
+      "css": ".ds-controls-pair { display: inline-flex; align-items: center; gap: 14px; font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); } .ds-seg-group { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-sm, 4px); background: var(--bg-subtle, #ebebee); border: 1px solid var(--border, #d9dbe0); } .ds-seg-btn { border: 1px solid transparent; background: transparent; color: var(--text-muted, #555963); padding: 4px 11px; border-radius: var(--r-xs, 3px); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 100ms ease, color 100ms ease, border-color 100ms ease; } .ds-seg-btn:hover:not(.ds-active) { color: var(--text, #1c1d21); } .ds-seg-btn.ds-active { background: var(--surface, #ffffff); border-color: var(--border-strong, #bfc3cc); color: var(--text, #1c1d21); font-weight: 600; } .ds-seg-btn:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: 2px; } .ds-switch { -webkit-appearance: none; appearance: none; position: relative; width: 36px; height: 20px; margin: 0; border-radius: 999px; border: 1px solid var(--border-strong, #bfc3cc); background: var(--bg-subtle, #ebebee); cursor: pointer; transition: background-color var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), border-color var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-muted, #555963); transition: transform var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)), background-color var(--dur-fast, 120ms) var(--ease-snap, cubic-bezier(0.2, 0.9, 0.3, 1)); } .ds-switch:checked { background: var(--accent, #dc3232); border-color: var(--accent, #dc3232); } .ds-switch:checked::after { transform: translateX(16px); background: var(--accent-text, #ffffff); } .ds-switch:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: 2px; }"
+    },
+    {
+      "name": "Preferences Category Rail Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Flat left-rail settings navigation item with accent-tinted active highlight and keyboard focus ring.",
+      "html": "<nav class=\"ds-rail-nav\" aria-label=\"Settings sections\"><button type=\"button\" class=\"ds-nav-item ds-active\">Shortcuts</button><button type=\"button\" class=\"ds-nav-item\">Quick Search</button><button type=\"button\" class=\"ds-nav-item\">Appearance &amp; tabs</button></nav>",
+      "css": ".ds-rail-nav { display: flex; flex-direction: column; gap: 2px; width: 208px; padding: 10px; background: var(--bg-subtle, #ebebee); border-right: 1px solid var(--border, #d9dbe0); font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); } .ds-nav-item { border: 1px solid transparent; background: transparent; color: var(--text-muted, #555963); text-align: left; padding: 7px 10px; border-radius: var(--r-sm, 4px); font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 100ms ease, color 100ms ease; } .ds-nav-item:hover { background: var(--bg-hover, #e4e6eb); color: var(--text, #1c1d21); } .ds-nav-item.ds-active { background: var(--bg-active, #f7e4e4); border-color: color-mix(in srgb, var(--accent, #dc3232) 32%, transparent); color: var(--text, #1c1d21); font-weight: 600; } .ds-nav-item:focus-visible { outline: 2px solid var(--accent, #dc3232); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calibrated Window Panel",
+    "overview": "VBerry is designed as an extension of the host browser rather than a web app stapled onto a sidebar. Across its four surfaces—the Side Panel, Quick Search popup, Preferences console, and Setup Guide—the interface borrows the flat tonal planes, 1px hairline seams, compact corner geometry, and keyboard-first discipline of Vivaldi's native Window Panel, Quick Commands sheet, and Settings window. Every pixel is budgeted for scanning dozens of nested tabs at narrow widths (`220px`–`340px`) without visual noise.\n\nRestraint is functional. Resting tab rows stay dead calm: no card borders, no drop shadows, no dashed unloaded boxes, and no competing inline badges. Depth is communicated by stepping between calibrated neutral planes (`rail` → `canvas` → `surface`), while state is signaled through flat accent-mixed fills, semibold text promotion, and crisp 1px borders. Secondary row actions (close buttons and drag grips) appear only on hover, active, or keyboard-focused rows so titles read cleanly end-to-end.\n\nThe system is theme-native by construction. Its default Light and Dark palettes calibrate directly to Vivaldi Light and Vivaldi Dark, while a runtime palette engine (`src/shared/themes.ts`) drives 12 built-in presets plus user-defined 7-token custom themes and per-preset overrides without sacrificing WCAG AA legibility or semantic status contrast.",
+    "keyCharacteristics": [
+      "Flat, shadowless browser chrome structured by calibrated neutral layers and 1px hairline seams.",
+      "High-legibility tab scanning where full upright titles stack cleanly above quiet hostnames in Comfortable mode (`44px`) and tighten to single-line rows in Compact mode (`28px`).",
+      "Native OS sans typography paired with tabular monospace numerals for counts, shortcuts, and numeric settings, with zero remote asset or font fetches.",
+      "Fast, deterministic micro-transitions (`75ms`–`170ms`) that snap into state without spring bounce or decorative motion.",
+      "Adaptive container queries that scale cleanly from `220px` docked sidebars and `44px` icon-only vertical group rails up to full-tab Preferences and Setup Guide views."
+    ],
+    "rules": [
+      {
+        "name": "The Automatic Contrast Ink Rule",
+        "body": "Accent-filled controls never hardcode white or black text; `--accent-text` is computed by comparing relative luminance against `#14161d` and `#ffffff` so every preset and custom 7-token theme holds WCAG AA contrast.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Unloaded Rule",
+        "body": "Discarded/unloaded tabs step down to `--text-muted` upright text and `0.48` favicon opacity—never italics, strikethroughs, or dashed borders that clutter long tab trees.",
+        "section": "colors"
+      },
+      {
+        "name": "The Swatch-Not-Flood Rule",
+        "body": "Tab-group colors identify workspaces through compact `3px` vertical swatch bars or `6px` dots and subtle `14%` chip tints; they never flood full tab rows or toolbar backgrounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Line Scan Rule",
+        "body": "In Comfortable density (`44px`), tab rows stack the full single-line title (`13px`, `1.32` line-height) directly above a quiet hostname (`11px`, `1.4` line-height, `--text-muted`) inside a vertical flex column so long titles never collide with trailing domains in narrow sidebars. In Compact density (`28px`), hostnames hide cleanly to maximize vertical tab count.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Count Rule",
+        "body": "Every numeric counter—workspace tab counts, filter match pills, folded branch badges, history timestamps, and range readouts—uses `font-variant-numeric: tabular-nums` so live updates never jitter sibling text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Persistent chrome, tab rows, cards, buttons, and keycaps never carry drop shadows or beveled highlights; elevation is communicated by stepping surface fill (`--bg-subtle` → `--bg` → `--surface`) and `1px` `--border` seams.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Overlay-Only Shadow Rule",
+        "body": "Ambient elevation (`--shadow`) is reserved strictly for transient overlays—right-click context menus and modal dialogs—that float above the workspace.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do step surfaces across `--bg-subtle` (rails/bars), `--bg` (canvas), and `--surface` (active tabs, inputs, floating overlays) separated by `1px solid var(--border)` seams.",
+      "Do keep persistent buttons, tab rows, cards, and keycaps completely flat (`box-shadow: none`), reserving `--shadow` strictly for context menus and modal dialogs.",
+      "Do use `4px` (`--r-sm`) for interactive controls and rows, `6px` (`--r-md`) for containers and cards, and `3px` (`--r-xs`) for micro-badges and favicons.",
+      "Do rely on the runtime contrast tokens (`--accent`, `--accent-hover`, `--accent-soft`, `--accent-text`, `--bg-active`, `--bg-selected`) so every component works across all 12 built-in and custom 7-token themes.",
+      "Do hide secondary row controls (drag grips, close buttons) at rest and reveal them progressively on hover, active, or keyboard focus.",
+      "Do apply `font-variant-numeric: tabular-nums` to all live counts, shortcut indicators, timestamps, and numeric readouts.",
+      "Do design every sidebar layout to remain legible and unclipped down to `220px` wide using container queries (`@container`)."
+    ],
+    "donts": [
+      "Don't add drop shadows, glossy top bevels, or raised 3D button/keycap borders to resting sidebar chrome or settings controls.",
+      "Don't style unloaded/discarded tabs with dashed outlines, italics, or strike lines; use upright `--text-muted` titles and `0.48` favicon opacity.",
+      "Don't load remote fonts, remote icon packs, or external stylesheets; keep all typography on local OS stacks and all iconography as inline SVGs.",
+      "Don't place trailing domain hostnames inline beside tab titles in narrow vertical tab trees; stack hostnames quietly beneath titles in Comfortable mode and hide them in Compact mode.",
+      "Don't wrap Preferences setting groups inside shadowed or nested cards; separate sections with `36px` vertical whitespace and `1px` horizontal rules.",
+      "Don't let the active browser tab fill in Quick Search visually overpower the single keyboard-selected `.search-focus` row."
+    ]
+  }
+}

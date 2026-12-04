@@ -526,14 +526,14 @@ watch(
 <style scoped>
 .ctx-menu {
   position: fixed;
-  min-width: 198px;
+  min-width: 196px;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 5px;
+  border-radius: var(--r-md);
+  padding: 4px;
   box-shadow: var(--shadow);
   z-index: 50;
   display: flex;
@@ -547,20 +547,19 @@ watch(
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
   font-size: 12.5px;
-  transition: background-color 0.08s ease, border-color 0.08s ease;
+  transition: background-color 0.08s ease;
 }
 
 .ctx-menu button:hover,
 .ctx-menu button:focus-visible {
   background: var(--bg-hover);
-  border-color: var(--border);
   outline: none;
 }
 

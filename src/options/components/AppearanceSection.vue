@@ -48,7 +48,7 @@ const THEME_COLOR_FIELDS: ReadonlyArray<{ key: keyof Omit<ThemeColors, 'scheme'>
 ]
 
 const SIZE_SLIDERS: ReadonlyArray<{
-  key: 'fontSize' | 'iconSize' | 'uiIconSize' | 'tabControlIconSize'
+  key: 'fontSize' | 'iconSize' | 'uiIconSize'
   label: string
   desc: string
   min: number
@@ -74,13 +74,6 @@ const SIZE_SLIDERS: ReadonlyArray<{
     desc: 'Icon size for the panel buttons in the side panel and Quick Search bar.',
     min: 14,
     max: 26,
-  },
-  {
-    key: 'tabControlIconSize',
-    label: 'Close & fold icon size',
-    desc: 'Close button and branch chevron size on each tab row.',
-    min: 8,
-    max: 20,
   },
 ]
 
@@ -347,8 +340,10 @@ onUnmounted(() => {
                 <span class="tc-bar" :style="{ background: ag.lightP.bgSubtle }" />
                 <span
                   class="tc-row"
-                  :style="{ background: ag.lightP.surface, borderLeftColor: ag.lightAccent }"
-                />
+                  :style="{ background: ag.lightP.surface, borderColor: ag.lightAccent }"
+                >
+                  <span class="tc-dot" :style="{ background: ag.lightAccent }" />
+                </span>
               </div>
               <div
                 class="tc-half"
@@ -357,8 +352,10 @@ onUnmounted(() => {
                 <span class="tc-bar" :style="{ background: ag.darkP.bgSubtle }" />
                 <span
                   class="tc-row"
-                  :style="{ background: ag.darkP.surface, borderLeftColor: ag.darkAccent }"
-                />
+                  :style="{ background: ag.darkP.surface, borderColor: ag.darkAccent }"
+                >
+                  <span class="tc-dot" :style="{ background: ag.darkAccent }" />
+                </span>
               </div>
             </div>
             <div class="tc-meta">
@@ -386,8 +383,9 @@ onUnmounted(() => {
               <div class="tc-body">
                 <div
                   class="tc-active-line"
-                  :style="{ background: tc.surface, borderLeftColor: tc.defaultAccent }"
+                  :style="{ background: tc.surface, borderColor: tc.defaultAccent }"
                 >
+                  <span class="tc-dot" :style="{ background: tc.defaultAccent }" />
                   <span class="tc-ink" :style="{ background: tc.text }" />
                 </div>
                 <div class="tc-muted-line">
@@ -622,13 +620,12 @@ onUnmounted(() => {
 
 .theme-editor {
   border: 1px solid var(--border-strong);
-  border-radius: 11px;
+  border-radius: var(--r-md);
   background: var(--bg-subtle);
-  box-shadow: var(--well-shadow);
-  padding: 15px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
 }
 
 .theme-editor-head {
@@ -676,10 +673,9 @@ onUnmounted(() => {
   align-items: center;
   gap: 9px;
   padding: 7px 9px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--raise-shadow);
 }
 
 .token-well {
@@ -757,31 +753,22 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 7px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--border);
   background: var(--bg);
-  box-shadow: var(--raise-shadow);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease,
-    transform 0.08s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease;
 }
 
 .theme-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--raise-shadow-hover);
-  transform: translateY(-1px);
-}
-
-.theme-card:active {
-  transform: translateY(1px);
-  box-shadow: var(--press-shadow);
+  background: var(--bg-hover);
 }
 
 .theme-card.selected {
   padding: 7px;
   border: 2px solid var(--accent);
-  box-shadow: var(--raise-shadow-hover);
   background: var(--surface);
 }
 
@@ -791,8 +778,8 @@ onUnmounted(() => {
 }
 
 .tc-preview {
-  height: 50px;
-  border-radius: 7px;
+  height: 48px;
+  border-radius: var(--r-sm);
   border: 1px solid;
   overflow: hidden;
   display: flex;
@@ -825,7 +812,10 @@ onUnmounted(() => {
 .tc-row {
   height: 11px;
   border-radius: 3px;
-  border-left: 3px solid;
+  border: 1px solid;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
 }
 
 .tc-top {
@@ -859,12 +849,13 @@ onUnmounted(() => {
 }
 
 .tc-active-line {
-  height: 11px;
+  height: 12px;
   border-radius: 3px;
-  border-left: 3px solid;
+  border: 1px solid;
   display: flex;
   align-items: center;
-  padding: 0 5px;
+  gap: 4px;
+  padding: 0 4px;
 }
 
 .tc-muted-line {
@@ -918,11 +909,10 @@ onUnmounted(() => {
 }
 
 .vivaldi-theme-note code {
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  box-shadow: var(--well-shadow);
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text);
